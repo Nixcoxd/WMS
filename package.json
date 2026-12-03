@@ -1,0 +1,8 @@
+{
+  "name": "wms-ranchillo",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {"dev": "next dev", "build": "next build", "start": "next start", "lint": "eslint .", "test": "node --test scripts/*.test.mjs"},
+  "dependencies": {"next": "15.5.7", "react": "19.1.1", "react-dom": "19.1.1", "xlsx": "0.18.5", "jsbarcode": "3.12.1", "lucide-react": "0.468.0"},
+  "devDependencies": {"@types/node": "22.19.1", "@types/react": "19.2.7", "@types/react-dom": "19.2.3", "eslint": "9.39.1", "eslint-config-next": "15.5.7", "typescript": "5.9.3"}
+}
