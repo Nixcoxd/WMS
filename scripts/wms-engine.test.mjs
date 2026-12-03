@@ -1,0 +1,63 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {
+  receiveStock, transferStock, reserveStock, releaseReservation,
+  dispatchStock, adjustStock, listFefoCandidates, validateLocation,
+  normalizeSku, inventorySummary,
+} from "../lib/wms-engine.mjs";
+
+const actor = { id: "operator-01", name: "Operador de prueba" };
+const item = { sku: "000123", warehouse: "INSUMOS", location: "01-02-03", lot: "L-01", sscc: "007800000000000001" };
+const run = (fn, ...args) => fn(...args);
+
+test("valida ubicaciones y conserva ceros a la izquierda del SKU", () => {
+  assert.equal(validateLocation("01-02-03"), true);
+  assert.equal(validateLocation("A-02-03"), false);
+  assert.equal(normalizeSku("000123"), "000123");
+});
+
+test("recepción crea saldo y movimiento trazable; idempotencia evita duplicar", () => {
+  const a = receiveStock({}, actor, { ...item, quantity: 100 }, "receipt-1");
+  assert.equal(a.state.stock[0].quantity, 100);
+  assert.equal(a.state.movements.length, 1);
+  const b = receiveStock(a.state, actor, { ...item, quantity: 100 }, "receipt-1");
+  assert.equal(b.duplicate, true);
+  assert.equal(b.state.stock[0].quantity, 100);
+});
+
+test("reserva, liberación y despacho respetan disponible", () => {
+  let s = receiveStock({}, actor, { ...item, quantity: 50 }, "r-1").state;
+  s = reserveStock(s, actor, item, 20, "r-2").state;
+  assert.equal(s.stock[0].reserved, 20);
+  assert.throws(() => dispatchStock(s, actor, item, 31, "r-3"), /Disponible insuficiente/);
+  s = releaseReservation(s, actor, item, 5, "r-4").state;
+  s = dispatchStock(s, actor, item, 30, "r-5").state;
+  assert.equal(s.stock[0].quantity, 20);
+  assert.equal(s.stock[0].reserved, 15);
+});
+
+test("traslado descuenta origen y suma destino sin perder trazabilidad", () => {
+  let s = receiveStock({}, actor, { ...item, quantity: 40 }, "t-1").state;
+  s = transferStock(s, actor, item, { warehouse: "INSUMOS", location: "02-01-01" }, 12, "t-2").state;
+  assert.equal(s.stock.find(x => x.location === "01-02-03").quantity, 28);
+  assert.equal(s.stock.find(x => x.location === "02-01-01").quantity, 12);
+  assert.equal(s.movements.length, 3);
+});
+
+test("ajuste requiere motivo y no deja reservas sin respaldo", () => {
+  let s = receiveStock({}, actor, { ...item, quantity: 25 }, "a-1").state;
+  s = reserveStock(s, actor, item, 10, "a-2").state;
+  assert.throws(() => adjustStock(s, actor, item, 5, "conteo", "a-3"), /reservas sin respaldo/);
+  s = adjustStock(s, actor, item, 18, "conteo físico", "a-4").state;
+  assert.equal(s.stock[0].quantity, 18);
+});
+
+test("FEFO ordena lotes por vencimiento y resumen calcula físico/reservado/disponible", () => {
+  const s = receiveStock({}, actor, { ...item, quantity: 10, lot: "L2", sscc: "2", expiryDate: "2027-12-01" }, "f-1").state;
+  const s2 = receiveStock(s, actor, { ...item, quantity: 5, lot: "L1", sscc: "1", expiryDate: "2027-01-01" }, "f-2").state;
+  assert.equal(listFefoCandidates(s2.stock, item.sku)[0].lot, "L1");
+  const summary = inventorySummary(s2.stock);
+  assert.equal(summary.physical, 15);
+  assert.equal(summary.available, 15);
+  assert.equal(summary.skus.size, 1);
+});
