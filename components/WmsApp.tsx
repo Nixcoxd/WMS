@@ -10,7 +10,7 @@ import { emptyStockItem, INVENTORY_FIELDS, normalizeItem, StockItem, WAREHOUSES,
 
 type Movement = { id:string; date:string; type:string; sku:string; qty:number; from:string; to:string; detail:string; actor?:string };
 type IssuerDetails = { name:string; rut:string; address:string; phone:string; email:string };
-type DispatchGuide = { number:string; date:string; status:'DESPACHADO'; issuer:Record<string,unknown>; customer:{name:string}; destination:string; carrier:Record<string,unknown>; reference:string; lines:Array<{sku:string;description:string;lot:string;expiryDate:string|null;unit:string;logisticUnitId:string;identifierType:'INTERNAL_WMS';quantity:number;netWeight:number;grossWeight:number}>; totalQuantity:number; totalNetWeight:number; totalGrossWeight:number; packageCount:number; operator:string; notes:string; documentType:'GUIA DE DESPACHO INTERNA WMS'; taxDocument:false };
+type DispatchGuide = ReturnType<typeof createDispatchGuide>;
 type Tab = 'dashboard'|'stock'|'recepcion'|'movimientos'|'conteo'|'picking'|'etiquetas'|'legacy';
 const STORAGE='wms-ranchillo-next-v1';
 const nav: {id:Tab;label:string;icon:typeof Home}[]=[{id:'dashboard',label:'Dashboard',icon:Home},{id:'stock',label:'Maestro de stock',icon:Boxes},{id:'recepcion',label:'Recepción',icon:Download},{id:'movimientos',label:'Movimientos',icon:ArrowLeftRight},{id:'conteo',label:'Conteo cíclico',icon:ClipboardList},{id:'picking',label:'Picking y despacho',icon:Truck},{id:'etiquetas',label:'Etiquetas SSCC',icon:ClipboardList},{id:'legacy',label:'Sistema original',icon:Archive}];
