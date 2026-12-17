@@ -71,3 +71,19 @@
 - Proyecto Vercel sigue con `live:false`; SSO protection activa. No se cambió SSO ni dominios.
 - Falta smoke test HTTP/funcional comprobado contra Preview, pruebas reales de flujos de interfaz y restauración con backup real del usuario. Lockfile reproducible aún no se ha añadido. No existe PostgreSQL/Supabase WMS para probar concurrencia/idempotencia real.
 - Decisión: NO promover a Production todavía. Aunque CI y auditoría están verdes, no se acreditaron los gates operativos/smoke test exigidos por la autorización. La persistencia sigue siendo localStorage y no multiusuario/transaccional.
+
+
+## Continuidad técnica — 17-12-2026 (validación del motor logístico)
+
+- HEAD de aplicación validado: `57c57180e002daf62581b0c421ebdd5b5f1a0fb4`.
+- Motor de dominio: `lib/wms-engine.mjs` ahora bloquea traslado parcial y despacho parcial de una unidad logística identificada (`sscc` no vacío). La regla está en el dominio y no depende únicamente de la interfaz.
+- Idempotencia: una clave repetida para la misma operación devuelve el resultado previo; si se intenta reutilizar para otro tipo de operación, se rechaza explícitamente.
+- Pruebas añadidas: protección de unidades logísticas y reutilización cruzada de claves. Los fixtures de movimientos parciales ahora distinguen stock sin unidad logística identificada.
+- GitHub Actions run `50106629476` (#73), SHA exacto `57c5718`: SUCCESS. Instalación limpia: SUCCESS; auditoría: 0 vulnerabilidades; pruebas: 33/33 PASS; lint: SUCCESS; build Next.js/type-check: SUCCESS.
+- Vercel Preview deployment `dpl_D7WD3CgVuNREtQMEHgtef38f82NY`: READY para el mismo SHA, URL `https://wms-ranchillo-qkh91c69g-nixco.vercel.app`. Target de Vercel: preview (no Production).
+- Smoke test de navegación/operación no acreditado: el navegador de validación externo no pudo acceder al deployment. No se cambió la protección SSO ni se generó bypass.
+- Production sigue intacto: deployment `dpl_5neUM9xVwQLFh1tmoVFu4XiZixbe`, SHA `30a85b77ddafc2f77a9c7dba54f314c6a9925c1b`, estado READY.
+- Persistencia sigue siendo localStorage en la UI. Los handlers de interfaz aún no delegan las operaciones al motor puro; por tanto, los invariantes del motor están probados unitariamente, pero no acreditados como enforcement transaccional de UI ni multiusuario.
+- No se creó ni conectó Supabase y no se aplicó SQL. La migración permanece como diseño no aplicado; no hay prueba de concurrencia real en PostgreSQL.
+- Pendientes con evidencia: (1) integrar handlers UI con un servicio de operaciones único que persista el estado devuelto por el motor; (2) mantener trazabilidad/auditoría en cada operación de UI; (3) smoke tests de navegador con sesión autorizada sin alterar SSO; (4) pruebas E2E de recepción→traslado→picking→despacho y backup/restauración; (5) completar las RPC transaccionales y el modelo RBAC cuando se autorice crear/conectar el proyecto Supabase; (6) recién entonces reevaluar Production.
+- Decisión: NO promover a Production. Aunque CI y Preview están verdes para el SHA de la rama, la UI sigue siendo local y el smoke test no está acreditado.
