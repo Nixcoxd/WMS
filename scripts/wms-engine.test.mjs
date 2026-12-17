@@ -73,7 +73,7 @@ test("traslado valida bodegas, ubicación de rack y evita movimientos al mismo o
     /Ubicación destino debe usar Pasillo-Columna-Nivel/
   );
   assert.throws(
-    () => transferStock(s, actor, item, { warehouse: "INSUMOS", location: item.location }, 1, "boundary-t-3"),
+    () => transferStock(s, actor, item, { warehouse: "INSUMOS", location: item.location, lot: item.lot, sscc: item.sscc }, 1, "boundary-t-3"),
     /no pueden ser iguales/
   );
   assert.equal(s.stock[0].quantity, 10, "una operación inválida no debe alterar el saldo original");
