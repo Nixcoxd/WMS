@@ -1,6 +1,6 @@
 'use client';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Activity, Archive, ArrowLeftRight, BarChart3, Boxes, ClipboardList, Download, FileSpreadsheet, History, Home, Printer, RefreshCw, Search, ShieldCheck, Truck, Upload, Warehouse, X } from 'lucide-react';
+import { Activity, Archive, ArrowLeftRight, Boxes, ClipboardList, Download, FileSpreadsheet, Home, Printer, RefreshCw, Truck, Warehouse, X } from 'lucide-react';
 import * as XLSX from 'xlsx';
 import JsBarcode from 'jsbarcode';
 import { normalizeHeader } from '@/lib/domain.mjs';
@@ -20,7 +20,7 @@ export default function WmsApp(){
  useEffect(()=>{let active=true;(async()=>{try{const raw=localStorage.getItem(STORAGE);if(raw){const d=JSON.parse(raw);if(active){setItems((d.items||[]).map(normalizeItem));setMoves(d.moves||[]);setGuides(d.guides||[]);setIssuer({...{name:'',rut:'',address:'',phone:'',email:''},...(d.issuer||{})});setOperatorName(String(d.operatorName||''));}}else{const response=await fetch('/data/stock-insumos.json.gz');if(!response.ok)throw new Error('No se pudo cargar el stock inicial');const stream=response.body?.pipeThrough(new DecompressionStream('gzip'));if(!stream)throw new Error('El navegador no admite descompresión gzip');const seed=await new Response(stream).json();if(active)setItems((seed.items||[]).map(normalizeItem));}}catch{if(active)setNotice('No se pudo cargar el stock inicial o leer el respaldo local.')}finally{if(active)setReady(true)}})();return()=>{active=false}},[]);
  useEffect(()=>{if(ready)localStorage.setItem(STORAGE,JSON.stringify({version:1,items,moves,guides,issuer,operatorName,updatedAt:new Date().toISOString()}))},[items,moves,guides,issuer,operatorName,ready]);
  const labelItem=items.find(x=>String(x.sscc||'').startsWith('WMS-UL-'));
- useEffect(()=>{if(barcodeRef.current&&labelItem)JsBarcode(barcodeRef.current,String(labelItem.sscc),{format:'CODE128',displayValue:true,fontSize:13,height:48,margin:4});},[labelItem?.sscc]);
+ useEffect(()=>{if(barcodeRef.current&&labelItem)JsBarcode(barcodeRef.current,String(labelItem.sscc),{format:'CODE128',displayValue:true,fontSize:13,height:48,margin:4});},[labelItem]);
  const filtered=useMemo(()=>items.filter(i=>(warehouse==='Todos'||i.almacen===warehouse)&&Object.values(i).some(v=>String(v).toLowerCase().includes(query.toLowerCase()))),[items,query,warehouse]);
  const total=items.reduce((a,i)=>a+Number(i.totalUnids),0),reserved=items.reduce((a,i)=>a+Number(i.reserva),0),available=items.reduce((a,i)=>a+Number(i.disponible),0);
  function log(type:string,item:StockItem,qty:number,from:string,to:string,detail:string){setMoves(p=>[{id:crypto.randomUUID(),date:new Date().toISOString(),type,sku:String(item.codigoArticulo),qty,from,to,detail,actor:operatorName.trim()||'OPERADOR NO IDENTIFICADO'},...p]);}
