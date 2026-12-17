@@ -170,6 +170,7 @@ test("adaptador UI ejecuta recepción, reserva, traslado y despacho con un únic
   assert.equal(items[0].totalUnids, 8);
   run("RESERVA", { item: items[0], quantity: 2 }, "ui-reserve");
   assert.equal(items[0].disponible, 6);
+  run("LIBERAR_RESERVA", { item: items[0], quantity: 2 }, "ui-release");
   run("TRASLADO", { item: items[0], warehouse: "and insumos", location: "MUELLE", quantity: 8 }, "ui-transfer");
   assert.equal(items.find(x => x.almacen === "and insumos").totalUnids, 8);
   run("DESPACHO", { item: items.find(x => x.almacen === "and insumos"), quantity: 8 }, "ui-dispatch");
