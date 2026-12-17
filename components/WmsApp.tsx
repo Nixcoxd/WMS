@@ -7,7 +7,7 @@ import { normalizeHeader } from '@/lib/domain.mjs';
 import { createInternalLogisticUnit } from '@/lib/logistic-units.mjs';
 import { validateWmsBackup } from '@/lib/backup.mjs';
 import { createDispatchGuide, nextDispatchNumber } from '@/lib/dispatch.mjs';
-import { emptyStockItem, INVENTORY_FIELDS, normalizeItem, StockItem, Warehouse, WAREHOUSES, isValidLocation, InventoryKey } from '@/lib/inventory';
+import { emptyStockItem, INVENTORY_FIELDS, normalizeItem, StockItem, Warehouse as WarehouseCode, WAREHOUSES, isValidLocation, InventoryKey } from '@/lib/inventory';
 
 type Movement = { id:string; date:string; type:string; sku:string; qty:number; from:string; to:string; detail:string; actor?:string };
 type IssuerDetails = { name:string; rut:string; address:string; phone:string; email:string };
