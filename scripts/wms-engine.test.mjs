@@ -60,3 +60,32 @@ test("FEFO ordena lotes por vencimiento y resumen calcula físico/reservado/disp
   assert.equal(summary.available, 15);
   assert.equal(summary.skus.size, 1);
 });
+
+
+test("traslado valida bodegas, ubicación de rack y evita movimientos al mismo origen", () => {
+  const s = receiveStock({}, actor, { ...item, quantity: 10 }, "boundary-r-1").state;
+  assert.throws(
+    () => transferStock(s, actor, item, { warehouse: "OTRA", location: "MUELLE" }, 1, "boundary-t-1"),
+    /Bodega de origen o destino no válida/
+  );
+  assert.throws(
+    () => transferStock(s, actor, item, { warehouse: "INSUMOS", location: "MUELLE" }, 1, "boundary-t-2"),
+    /Ubicación destino debe usar Pasillo-Columna-Nivel/
+  );
+  assert.throws(
+    () => transferStock(s, actor, item, { warehouse: "INSUMOS", location: item.location }, 1, "boundary-t-3"),
+    /no pueden ser iguales/
+  );
+  assert.equal(s.stock[0].quantity, 10, "una operación inválida no debe alterar el saldo original");
+});
+
+test("traslado completo a muelle conserva SKU, lote y saldo total", () => {
+  let s = receiveStock({}, actor, { ...item, quantity: 7 }, "dock-r-1").state;
+  s = transferStock(s, actor, item, { warehouse: "AND_INSUMOS", location: "MUELLE" }, 7, "dock-t-1").state;
+  assert.equal(s.stock.find(x => x.warehouse === "INSUMOS").quantity, 0);
+  const dock = s.stock.find(x => x.warehouse === "AND_INSUMOS");
+  assert.equal(dock.quantity, 7);
+  assert.equal(dock.sku, "000123");
+  assert.equal(dock.lot, "L-01");
+  assert.equal(s.stock.reduce((sum, row) => sum + row.quantity, 0), 7);
+});
