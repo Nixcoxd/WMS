@@ -145,3 +145,42 @@ test("una clave de idempotencia no puede reutilizarse para otra operación", () 
   assert.equal(received.state.stock[0].quantity, 6);
   assert.equal(received.state.movements.length, 1);
 });
+
+import { createDomainState, hydrateDomainState, applyUiOperation } from "../lib/wms-ui-operations.mjs";
+
+test("adaptador UI ejecuta recepción, reserva, traslado y despacho con un único estado de dominio", () => {
+  const actor = { id: "operador-ui", name: "Operador UI" };
+  const initial = [{
+    id: "ui-row-1", createdAt: "2026-12-17T00:00:00.000Z",
+    codigoArticulo: "000045", articulo: "Producto prueba", lote: "L-UI",
+    ubicacion: "01-01-01", totalUnids: 0, reserva: 0, disponible: 0,
+    kgNeto: 0, kgBruto: 0, sscc: "WMS-UL-UI-1", almacen: "INSUMOS",
+    ssccPadre: "", fechaRecepcion: "", fechaProduccion: "", fechaVencimiento: "",
+    info1: "", info2: "", cantEmpaques: 0, codEmpaque: ""
+  }];
+  let state = createDomainState(initial);
+  let items = initial;
+  const run = (operation, payload, key) => {
+    const result = applyUiOperation({ state, items, actor, operation, payload, idempotencyKey: key });
+    state = result.state;
+    items = result.items;
+    return result;
+  };
+  run("RECEPCION", { item: initial[0], quantity: 8 }, "ui-receive");
+  assert.equal(items[0].totalUnids, 8);
+  run("RESERVA", { item: items[0], quantity: 2 }, "ui-reserve");
+  assert.equal(items[0].disponible, 6);
+  run("TRASLADO", { item: items[0], warehouse: "and insumos", location: "MUELLE", quantity: 8 }, "ui-transfer");
+  assert.equal(items.find(x => x.almacen === "and insumos").totalUnids, 8);
+  run("DESPACHO", { item: items.find(x => x.almacen === "and insumos"), quantity: 8 }, "ui-dispatch");
+  assert.equal(items.find(x => x.almacen === "and insumos").totalUnids, 0);
+  assert.equal(state.movements.length, 4);
+  assert.equal(state.audit.length >= 4, true);
+});
+
+test("adaptador conserva el estado persistido y rechaza operador no identificado", () => {
+  const seed = [{ id: "r", codigoArticulo: "001", articulo: "A", lote: "L", ubicacion: "01-01-01", totalUnids: 3, reserva: 0, disponible: 3, almacen: "INSUMOS", sscc: "" }];
+  const state = createDomainState(seed);
+  assert.equal(hydrateDomainState(seed, { version: 1, state }), state);
+  assert.throws(() => applyUiOperation({ state, items: seed, actor: { id: "x", name: "" }, operation: "RESERVA", payload: { item: seed[0], quantity: 1 }, idempotencyKey: "k" }), /Identifica al operador/);
+});
