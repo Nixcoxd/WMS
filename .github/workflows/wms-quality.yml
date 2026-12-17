@@ -24,7 +24,7 @@ jobs:
         with:
           node-version: 22
       - name: Generate and commit real npm lockfile when absent
-        if: github.event_name == 'push'
+        if: hashFiles('package-lock.json') == ''
         run: |
           npm install
           if [ ! -f package-lock.json ]; then
