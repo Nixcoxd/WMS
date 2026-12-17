@@ -18,3 +18,16 @@ test("rechaza respaldo incompatible sin producir un objeto restaurable",()=>{
   assert.throws(()=>validateWmsBackup({...backup(),items:[{codigoArticulo:"A",articulo:"A",totalUnids:2,reserva:3}]}),/Cantidades inválidas/);
   assert.throws(()=>validateWmsBackup({...backup(),guides:{}}),/Historial de guías/);
 });
+
+test("respaldo conserva operaciones, auditoría y movimientos del motor WMS",()=>{
+  const state={version:1,state:{stock:[{sku:"000123",quantity:10,reserved:2}],reservations:[],movements:[{id:"dm1"}],audit:[{id:"a1"}],operations:[{id:"op1",type:"RECEPCION",idempotencyKey:"receipt-1"}]}};
+  const restored=validateWmsBackup({...backup(),domainState:state});
+  assert.equal(restored.domainState.state.operations[0].idempotencyKey,"receipt-1");
+  assert.equal(restored.domainState.state.audit.length,1);
+  assert.equal(restored.domainState.state.movements.length,1);
+});
+
+test("rechaza estado de motor WMS corrupto",()=>{
+  assert.throws(()=>validateWmsBackup({...backup(),domainState:{version:1,state:{stock:[],operations:[]}}}),/Historial del motor/);
+  assert.throws(()=>validateWmsBackup({...backup(),domainState:{version:1,state:{stock:[{sku:"A",quantity:1,reserved:2}],reservations:[],movements:[],audit:[],operations:[]}}}),/Saldo del motor/);
+});
