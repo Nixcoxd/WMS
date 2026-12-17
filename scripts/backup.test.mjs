@@ -20,7 +20,7 @@ test("rechaza respaldo incompatible sin producir un objeto restaurable",()=>{
 });
 
 test("respaldo conserva operaciones, auditoría y movimientos del motor WMS",()=>{
-  const state={version:1,state:{stock:[{sku:"000123",quantity:10,reserved:2}],reservations:[],movements:[{id:"dm1"}],audit:[{id:"a1"}],operations:[{id:"op1",type:"RECEPCION",idempotencyKey:"receipt-1"}]}};
+  const state={version:1,state:{stock:[{sku:"000123",warehouse:"",lot:"",sscc:"",quantity:10,reserved:2}],reservations:[],movements:[{id:"dm1"}],audit:[{id:"a1"}],operations:[{id:"op1",type:"RECEPCION",idempotencyKey:"receipt-1"}]}};
   const restored=validateWmsBackup({...backup(),domainState:state});
   assert.equal(restored.domainState.state.operations[0].idempotencyKey,"receipt-1");
   assert.equal(restored.domainState.state.audit.length,1);
