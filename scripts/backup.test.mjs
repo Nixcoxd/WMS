@@ -31,3 +31,8 @@ test("rechaza estado de motor WMS corrupto",()=>{
   assert.throws(()=>validateWmsBackup({...backup(),domainState:{version:1,state:{stock:[],operations:[]}}}),/Historial del motor/);
   assert.throws(()=>validateWmsBackup({...backup(),domainState:{version:1,state:{stock:[{sku:"A",quantity:1,reserved:2}],reservations:[],movements:[],audit:[],operations:[]}}}),/Saldo del motor/);
 });
+
+test("rechaza respaldo cuando el saldo del motor no coincide con el inventario visible",()=>{
+  const domainState={version:1,state:{stock:[{sku:"000123",warehouse:"INSUMOS",location:"01-01-01",lot:"",sscc:"",quantity:99,reserved:2}],reservations:[],movements:[],audit:[],operations:[]}};
+  assert.throws(()=>validateWmsBackup({...backup(),domainState}),/no coincide entre inventario y motor/);
+});
