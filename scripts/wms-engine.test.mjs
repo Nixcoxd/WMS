@@ -185,3 +185,19 @@ test("adaptador conserva el estado persistido y rechaza operador no identificado
   assert.equal(hydrateDomainState(seed, { version: 1, state }), state);
   assert.throws(() => applyUiOperation({ state, items: seed, actor: { id: "x", name: "" }, operation: "RESERVA", payload: { item: seed[0], quantity: 1 }, idempotencyKey: "k" }), /Identifica al operador/);
 });
+
+test("pesos neto y bruto se conservan proporcionalmente en traslados y despachos parciales", () => {
+  const unlabelled = { ...item, sscc: "" };
+  let state = receiveStock({}, actor, { ...unlabelled, quantity: 10, kgNet: 100, kgGross: 120 }, "weight-r").state;
+  state = transferStock(state, actor, unlabelled, { warehouse: "AND_INSUMOS", location: "MUELLE" }, 4, "weight-t").state;
+  const source = state.stock.find(x => x.warehouse === "INSUMOS");
+  const dock = state.stock.find(x => x.warehouse === "AND_INSUMOS");
+  assert.equal(source.kgNet, 60);
+  assert.equal(source.kgGross, 72);
+  assert.equal(dock.kgNet, 40);
+  assert.equal(dock.kgGross, 48);
+  state = dispatchStock(state, actor, { ...unlabelled, warehouse: "AND_INSUMOS", location: "MUELLE" }, 2, "weight-d").state;
+  const remaining = state.stock.find(x => x.warehouse === "AND_INSUMOS");
+  assert.equal(remaining.kgNet, 20);
+  assert.equal(remaining.kgGross, 24);
+});
