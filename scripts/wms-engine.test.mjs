@@ -7,7 +7,7 @@ import {
 } from "../lib/wms-engine.mjs";
 
 const actor = { id: "operator-01", name: "Operador de prueba" };
-const item = { sku: "000123", warehouse: "INSUMOS", location: "01-02-03", lot: "L-01", sscc: "007800000000000001" };
+const item = { sku: "000123", warehouse: "INSUMOS", location: "01-02-03", lot: "L-01", sscc: "WMS-UL-TEST-0001" };
 
 test("valida ubicaciones y conserva ceros a la izquierda del SKU", () => {
   assert.equal(validateLocation("01-02-03"), true);
