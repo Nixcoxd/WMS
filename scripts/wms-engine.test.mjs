@@ -8,7 +8,6 @@ import {
 
 const actor = { id: "operator-01", name: "Operador de prueba" };
 const item = { sku: "000123", warehouse: "INSUMOS", location: "01-02-03", lot: "L-01", sscc: "007800000000000001" };
-const run = (fn, ...args) => fn(...args);
 
 test("valida ubicaciones y conserva ceros a la izquierda del SKU", () => {
   assert.equal(validateLocation("01-02-03"), true);
