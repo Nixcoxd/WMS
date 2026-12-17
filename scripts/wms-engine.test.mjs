@@ -25,19 +25,21 @@ test("recepción crea saldo y movimiento trazable; idempotencia evita duplicar",
 });
 
 test("reserva, liberación y despacho respetan disponible", () => {
-  let s = receiveStock({}, actor, { ...item, quantity: 50 }, "r-1").state;
-  s = reserveStock(s, actor, item, 20, "r-2").state;
+  const unlabelled = { ...item, sscc: "" };
+  let s = receiveStock({}, actor, { ...unlabelled, quantity: 50 }, "r-1").state;
+  s = reserveStock(s, actor, unlabelled, 20, "r-2").state;
   assert.equal(s.stock[0].reserved, 20);
-  assert.throws(() => dispatchStock(s, actor, item, 31, "r-3"), /Disponible insuficiente/);
-  s = releaseReservation(s, actor, item, 5, "r-4").state;
-  s = dispatchStock(s, actor, item, 30, "r-5").state;
+  assert.throws(() => dispatchStock(s, actor, unlabelled, 31, "r-3"), /Disponible insuficiente/);
+  s = releaseReservation(s, actor, unlabelled, 5, "r-4").state;
+  s = dispatchStock(s, actor, unlabelled, 30, "r-5").state;
   assert.equal(s.stock[0].quantity, 20);
   assert.equal(s.stock[0].reserved, 15);
 });
 
 test("traslado descuenta origen y suma destino sin perder trazabilidad", () => {
-  let s = receiveStock({}, actor, { ...item, quantity: 40 }, "t-1").state;
-  s = transferStock(s, actor, item, { warehouse: "INSUMOS", location: "02-01-01" }, 12, "t-2").state;
+  const unlabelled = { ...item, sscc: "" };
+  let s = receiveStock({}, actor, { ...unlabelled, quantity: 40 }, "t-1").state;
+  s = transferStock(s, actor, unlabelled, { warehouse: "INSUMOS", location: "02-01-01" }, 12, "t-2").state;
   assert.equal(s.stock.find(x => x.location === "01-02-03").quantity, 28);
   assert.equal(s.stock.find(x => x.location === "02-01-01").quantity, 12);
   assert.equal(s.movements.length, 3);
@@ -91,9 +93,10 @@ test("traslado completo a muelle conserva SKU, lote y saldo total", () => {
 });
 
 test("idempotencia evita duplicar traslados aunque se reintente la misma orden", () => {
-  let s = receiveStock({}, actor, { ...item, quantity: 20 }, "idem-transfer-r").state;
-  const first = transferStock(s, actor, item, { warehouse: "AND_INSUMOS", location: "MUELLE" }, 5, "idem-transfer-t");
-  const retry = transferStock(first.state, actor, item, { warehouse: "AND_INSUMOS", location: "MUELLE" }, 5, "idem-transfer-t");
+  const unlabelled = { ...item, sscc: "" };
+  let s = receiveStock({}, actor, { ...unlabelled, quantity: 20 }, "idem-transfer-r").state;
+  const first = transferStock(s, actor, unlabelled, { warehouse: "AND_INSUMOS", location: "MUELLE" }, 5, "idem-transfer-t");
+  const retry = transferStock(first.state, actor, unlabelled, { warehouse: "AND_INSUMOS", location: "MUELLE" }, 5, "idem-transfer-t");
   assert.equal(retry.duplicate, true);
   assert.equal(retry.state.stock.reduce((sum, row) => sum + row.quantity, 0), 20);
   assert.equal(retry.state.movements.length, first.state.movements.length);
@@ -101,10 +104,11 @@ test("idempotencia evita duplicar traslados aunque se reintente la misma orden",
 });
 
 test("despacho es idempotente, auditable y nunca deja saldo negativo", () => {
-  let s = receiveStock({}, actor, { ...item, quantity: 12 }, "idem-dispatch-r").state;
-  s = reserveStock(s, actor, item, 3, "idem-dispatch-reserve").state;
-  const first = dispatchStock(s, actor, item, 9, "idem-dispatch-out");
-  const retry = dispatchStock(first.state, actor, item, 9, "idem-dispatch-out");
+  const unlabelled = { ...item, sscc: "" };
+  let s = receiveStock({}, actor, { ...unlabelled, quantity: 12 }, "idem-dispatch-r").state;
+  s = reserveStock(s, actor, unlabelled, 3, "idem-dispatch-reserve").state;
+  const first = dispatchStock(s, actor, unlabelled, 9, "idem-dispatch-out");
+  const retry = dispatchStock(first.state, actor, unlabelled, 9, "idem-dispatch-out");
   assert.equal(retry.duplicate, true);
   assert.equal(retry.state.stock[0].quantity, 3);
   assert.equal(retry.state.stock[0].reserved, 3);
