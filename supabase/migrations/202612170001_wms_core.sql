@@ -32,9 +32,17 @@ create table if not exists public.wms_stock_balances (
   quantity numeric(18,3) not null default 0 check (quantity >= 0),
   reserved numeric(18,3) not null default 0 check (reserved >= 0 and reserved <= quantity),
   expiry_date date null,
-  updated_at timestamptz not null default now(),
-  unique (sku, warehouse_code, location, lot, logistic_unit_id)
+  updated_at timestamptz not null default now()
 );
+
+-- PostgreSQL UNIQUE treats NULL values as distinct. Use separate partial indexes
+-- so balances without a logistic unit cannot be duplicated either.
+create unique index if not exists wms_stock_balance_without_unit_uq
+  on public.wms_stock_balances (sku, warehouse_code, location, lot)
+  where logistic_unit_id is null;
+create unique index if not exists wms_stock_balance_with_unit_uq
+  on public.wms_stock_balances (sku, warehouse_code, location, lot, logistic_unit_id)
+  where logistic_unit_id is not null;
 
 create table if not exists public.wms_logistic_unit_contents (
   id uuid primary key default gen_random_uuid(),
