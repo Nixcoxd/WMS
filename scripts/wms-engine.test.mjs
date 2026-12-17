@@ -130,3 +130,14 @@ test("el motor bloquea transferencias y despachos parciales de unidades logísti
   assert.equal(fullTransfer.state.stock.find(x => x.warehouse === "INSUMOS").quantity, 0);
   assert.equal(fullTransfer.state.stock.find(x => x.warehouse === "AND_INSUMOS").quantity, 10);
 });
+
+
+test("una clave de idempotencia no puede reutilizarse para otra operación", () => {
+  const received = receiveStock({}, actor, { ...item, quantity: 6 }, "cross-op-key");
+  assert.throws(
+    () => dispatchStock(received.state, actor, item, 1, "cross-op-key"),
+    /clave de idempotencia ya fue utilizada por otra operación/
+  );
+  assert.equal(received.state.stock[0].quantity, 6);
+  assert.equal(received.state.movements.length, 1);
+});
