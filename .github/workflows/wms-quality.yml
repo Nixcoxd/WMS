@@ -25,8 +25,12 @@ jobs:
         run: npm install
       - name: Dependency security audit
         run: |
-          npm audit --json > npm-audit.json || true
-          node -e 'const a=require("./npm-audit.json"); for (const [name,v] of Object.entries(a.vulnerabilities||{})) console.log(`${name}: ${v.severity}; direct=${v.isDirect}; fix=${JSON.stringify(v.fixAvailable)}`); console.log(`Totals: ${JSON.stringify(a.metadata?.vulnerabilities||{})}`)'
+          npm audit --json > npm-audit.json || audit_status=$?
+          node -e 'const a=require("./npm-audit.json"); const totals=a.metadata?.vulnerabilities||{}; for (const [name,v] of Object.entries(a.vulnerabilities||{})) console.log(`${name}: ${v.severity}; direct=${v.isDirect}; fix=${JSON.stringify(v.fixAvailable)}`); console.log(`Totals: ${JSON.stringify(totals)}`); if ((totals.high||0)>0 || (totals.critical||0)>0) process.exit(1);'
+          if [ "${audit_status:-0}" -ne 0 ]; then
+            echo "npm audit reported advisories; inspect the severity totals above."
+            exit "${audit_status}"
+          fi
       - name: Unit tests
         run: npm test
       - name: Lint
