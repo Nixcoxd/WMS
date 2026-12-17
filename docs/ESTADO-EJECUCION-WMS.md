@@ -61,3 +61,13 @@
 - Seguridad/dependencias: no hay evidencia de `npm audit` ejecutado ni lockfile versionado. Pendiente.
 - SQL/RLS: revisión estática inicial. RLS está habilitado sin políticas cliente abiertas; la RPC de despacho está revocada a `public`, `anon` y `authenticated`. La clave de idempotencia se inserta antes de bloquear el saldo, y conflicto concurrente espera el unique constraint; mantener pendiente prueba en PostgreSQL real. Restricción UNIQUE con `logistic_unit_id NULL` permite duplicados por semántica PostgreSQL; evaluar índice `NULLS NOT DISTINCT`/índice parcial en futura migración. SQL no aplicado.
 - Production: bloqueado. No hay CI del SHA final, auditoría de dependencias, pruebas funcionales integrales ni smoke test. No promover Preview como si fuera Production.
+
+
+## Actualización de ejecución rápida — 17-12-2026
+- Commit evaluado: `1ffcf59b0c936b93f82f340b2750ed33d571fd7f`.
+- GitHub Actions run `50094973830` (#49): SUCCESS. Instalación completada; `npm audit` informó 0 vulnerabilidades (0 low/moderate/high/critical); 27/27 tests aprobados; lint aprobado con 6 warnings existentes; build Next.js 15.5.31 aprobado e incluye verificación de tipos.
+- Dependencias: Next.js y eslint-config-next en 15.5.31; SheetJS 0.20.3 desde distribución oficial; override PostCSS 8.5.35. La instalación de CI informó 0 vulnerabilidades.
+- Vercel deployment `dpl_uURtFQwupNDhNsh2cCKV386wMMoL`: READY, pero target `preview`; URL `https://wms-ranchillo-f9eqo0hs4-nixco.vercel.app`. No es Production.
+- Proyecto Vercel sigue con `live:false`; SSO protection activa. No se cambió SSO ni dominios.
+- Falta smoke test HTTP/funcional comprobado contra Preview, pruebas reales de flujos de interfaz y restauración con backup real del usuario. Lockfile reproducible aún no se ha añadido. No existe PostgreSQL/Supabase WMS para probar concurrencia/idempotencia real.
+- Decisión: NO promover a Production todavía. Aunque CI y auditoría están verdes, no se acreditaron los gates operativos/smoke test exigidos por la autorización. La persistencia sigue siendo localStorage y no multiusuario/transaccional.
