@@ -89,3 +89,27 @@ test("traslado completo a muelle conserva SKU, lote y saldo total", () => {
   assert.equal(dock.lot, "L-01");
   assert.equal(s.stock.reduce((sum, row) => sum + row.quantity, 0), 7);
 });
+
+test("idempotencia evita duplicar traslados aunque se reintente la misma orden", () => {
+  let s = receiveStock({}, actor, { ...item, quantity: 20 }, "idem-transfer-r").state;
+  const first = transferStock(s, actor, item, { warehouse: "AND_INSUMOS", location: "MUELLE" }, 5, "idem-transfer-t");
+  const retry = transferStock(first.state, actor, item, { warehouse: "AND_INSUMOS", location: "MUELLE" }, 5, "idem-transfer-t");
+  assert.equal(retry.duplicate, true);
+  assert.equal(retry.state.stock.reduce((sum, row) => sum + row.quantity, 0), 20);
+  assert.equal(retry.state.movements.length, first.state.movements.length);
+  assert.equal(retry.state.audit.length, first.state.audit.length);
+});
+
+test("despacho es idempotente, auditable y nunca deja saldo negativo", () => {
+  let s = receiveStock({}, actor, { ...item, quantity: 12 }, "idem-dispatch-r").state;
+  s = reserveStock(s, actor, item, 3, "idem-dispatch-reserve").state;
+  const first = dispatchStock(s, actor, item, 9, "idem-dispatch-out");
+  const retry = dispatchStock(first.state, actor, item, 9, "idem-dispatch-out");
+  assert.equal(retry.duplicate, true);
+  assert.equal(retry.state.stock[0].quantity, 3);
+  assert.equal(retry.state.stock[0].reserved, 3);
+  assert.equal(retry.state.movements.filter(x => x.type === "DESPACHO").length, 1);
+  assert.equal(retry.state.audit.filter(x => x.action === "DESPACHO").length, 1);
+  assert.throws(() => dispatchStock(retry.state, actor, item, 1, "idem-dispatch-overdraw"), /Disponible insuficiente/);
+  assert.equal(retry.state.stock[0].quantity, 3);
+});
