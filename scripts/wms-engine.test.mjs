@@ -113,3 +113,20 @@ test("despacho es idempotente, auditable y nunca deja saldo negativo", () => {
   assert.throws(() => dispatchStock(retry.state, actor, item, 1, "idem-dispatch-overdraw"), /Disponible insuficiente/);
   assert.equal(retry.state.stock[0].quantity, 3);
 });
+
+
+test("el motor bloquea transferencias y despachos parciales de unidades logísticas", () => {
+  let s = receiveStock({}, actor, { ...item, quantity: 10 }, "unit-guard-r").state;
+  assert.throws(
+    () => transferStock(s, actor, item, { warehouse: "AND_INSUMOS", location: "MUELLE" }, 4, "unit-guard-t"),
+    /No se permite trasladar parcialmente una unidad logística identificada/
+  );
+  assert.throws(
+    () => dispatchStock(s, actor, item, 4, "unit-guard-d"),
+    /No se permite despachar parcialmente una unidad logística identificada/
+  );
+  assert.equal(s.stock[0].quantity, 10, "las operaciones rechazadas no deben mutar el estado original");
+  const fullTransfer = transferStock(s, actor, item, { warehouse: "AND_INSUMOS", location: "MUELLE" }, 10, "unit-guard-full-t");
+  assert.equal(fullTransfer.state.stock.find(x => x.warehouse === "INSUMOS").quantity, 0);
+  assert.equal(fullTransfer.state.stock.find(x => x.warehouse === "AND_INSUMOS").quantity, 10);
+});
