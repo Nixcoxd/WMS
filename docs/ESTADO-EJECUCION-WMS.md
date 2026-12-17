@@ -37,3 +37,14 @@
 
 ## Historial
 - `b87d5f53`: se añadió el protocolo anti-repetición y de ejecución por lotes.
+
+
+## Actualización — 17-12-2026
+- Prompt de ejecución ampliado y autorización operativa añadida en `docs/PROMPT-EJECUCION-AGIL-SIN-REPETICIONES-WMS.md` (commit `7baa931ee723dd5f6bc34a4a10b1c87b6c74370d`).
+- SHA de aplicación verificado antes de la actualización documental: `1ce0802a0c8f9445e9224e72bede19513a444a2e`.
+- GitHub Actions `50093030852`: SUCCESS; instalación, tests unitarios, lint y build completados para ese SHA.
+- Vercel deployment `dpl_DSM3gkc9EHCAhShMKPvtnGWhCiQR`: READY, mismo SHA, pero `target=null`; no es un deployment Production confirmado.
+- El proyecto Vercel `wms-ranchillo` tiene SSO protection activa para todos salvo dominios personalizados; no se modificó.
+- `package-lock.json` no existe en la rama (consulta GitHub 404); lockfile/reproducibilidad sigue pendiente.
+- Sin evidencia todavía de auditoría de dependencias, pruebas integrales de pallets multiproducto, picking/reservas/despacho, round-trip de backups/restauración y smoke test de Production.
+- Decisión: no promover a Production aún; los gates P1–P5 definidos en el prompt no están acreditados. No se aplicó SQL ni se creó Supabase.
