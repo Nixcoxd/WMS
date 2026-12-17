@@ -48,3 +48,16 @@
 - `package-lock.json` no existe en la rama (consulta GitHub 404); lockfile/reproducibilidad sigue pendiente.
 - Sin evidencia todavía de auditoría de dependencias, pruebas integrales de pallets multiproducto, picking/reservas/despacho, round-trip de backups/restauración y smoke test de Production.
 - Decisión: no promover a Production aún; los gates P1–P5 definidos en el prompt no están acreditados. No se aplicó SQL ni se creó Supabase.
+
+
+## Lote funcional ejecutado — 17-12-2026
+- HEAD de código: `ea1264c64c230e0db29bcfc7f5b3d48bfd888645` (último commit observado en esta actualización; consultar CI/deployment para SHA final).
+- Pallets multiproducto: se integró en Picking la creación de una unidad logística compartida a partir de varias líneas seleccionadas (varios SKU/lotes), conservando SKU como texto. La operación exige cantidad física completa y sin reservas por línea; evita dividir silenciosamente una unidad identificada.
+- Traslado: se corrigió la conservación del ID de pallet al mover la unidad completa al muelle y se bloquea el traslado parcial de una unidad ya identificada. La fila de origen se elimina solo cuando queda en cero y sin reservas.
+- Respaldo: se añadió `lib/backup.mjs` con validación integral de versión, artículos, SKU texto, cantidades, movimientos, guías y emisor antes de modificar el estado. La UI valida primero y aplica después.
+- Pruebas nuevas: `scripts/backup.test.mjs` cubre round-trip JSON, ceros iniciales y archivos inválidos. Se corrigió fixture del engine que utilizaba un SSCC numérico de apariencia GS1 por ID interno de prueba.
+- Persistencia: continúa en localStorage; las operaciones siguen siendo locales al navegador y no ofrecen concurrencia multiusuario ni atomicidad entre dispositivos.
+- CI: no se devolvió aún un workflow run para los commits funcionales al consultar `fetch_commit_workflow_runs`; los deployments automáticos de Vercel asociados a estos commits aparecieron QUEUED. No marcar como probado hasta obtener resultados.
+- Seguridad/dependencias: no hay evidencia de `npm audit` ejecutado ni lockfile versionado. Pendiente.
+- SQL/RLS: revisión estática inicial. RLS está habilitado sin políticas cliente abiertas; la RPC de despacho está revocada a `public`, `anon` y `authenticated`. La clave de idempotencia se inserta antes de bloquear el saldo, y conflicto concurrente espera el unique constraint; mantener pendiente prueba en PostgreSQL real. Restricción UNIQUE con `logistic_unit_id NULL` permite duplicados por semántica PostgreSQL; evaluar índice `NULLS NOT DISTINCT`/índice parcial en futura migración. SQL no aplicado.
+- Production: bloqueado. No hay CI del SHA final, auditoría de dependencias, pruebas funcionales integrales ni smoke test. No promover Preview como si fuera Production.
