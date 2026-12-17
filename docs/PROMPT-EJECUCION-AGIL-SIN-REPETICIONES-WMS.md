@@ -120,3 +120,36 @@ Cierra con una sola sección: BLOQUEOS REALES. No repitas tareas ya cerradas.
 - Production no está autorizada hasta aprobar todos los gates descritos.
 
 **Instrucción final:** Ejecuta ahora el siguiente lote pendiente, no repitas lo ya verificado, actualiza el registro de estado y continúa automáticamente con el siguiente lote seguro. La rapidez se consigue eliminando retrabajo, no saltándose pruebas ni desplegando código inseguro.
+
+
+## AUTORIZACIÓN OPERATIVA AMPLIADA — 17-12-2026
+El propietario autoriza ejecutar de forma autónoma y por lotes todas las tareas técnicas descritas en este prompt dentro del alcance y límites ya definidos, sin volver a pedir autorización para decisiones técnicas ordinarias. Esta autorización incluye modificar código y pruebas, crear/actualizar documentación, corregir CI, implementar pallets multiproducto, picking/reservas/despacho, respaldos/importación/exportación, auditoría de seguridad y dependencias, y preparar Production.
+
+### Reglas para evitar ciclos repetidos
+- Antes de cada cambio, consultar HEAD, historial, estado del workflow y deployment asociado; registrar el SHA exacto.
+- Mantener una matriz por tarea con estado, SHA, archivos, test que la cubre y evidencia. Una tarea VERIFICADA no se reabre salvo que cambien sus archivos, datos o requisitos.
+- Consolidar los hallazgos antes de editar. Evitar commits de microcorrecciones: agrupar cambios relacionados en un commit coherente.
+- Cada commit debe actualizar el registro de ejecución y añadir/ajustar pruebas que detecten la regresión.
+- Ejecutar el conjunto de gates una sola vez sobre el SHA final. Si falla, corregir todos los errores observados en un solo lote y repetir los gates afectados más el gate final completo.
+- No usar despliegues Preview repetidos como sustituto de CI. Solo un deployment final del SHA aprobado.
+- No cerrar con una lista de planes: ejecutar lo que permitan las herramientas; si una acción no está disponible, informar el bloqueo concreto.
+
+### Producción: autorización y condición
+El propietario autoriza desplegar y promover Nixcoxd/WMS al proyecto Vercel wms-ranchillo / equipo nixco en Production, pero solo cuando todos los gates P0–P5 del prompt original estén aprobados sobre el mismo SHA: tests, lint, typecheck si existe, build, seguridad/dependencias sin vulnerabilidades altas/críticas sin resolver, flujos críticos y pruebas de restauración. Tras desplegar, verificar READY, alias de Production y smoke tests HTTP/funcionales. No cambiar controles SSO/protección ni dominios sin evidencia y autorización separada.
+
+### Límites que esta autorización NO elimina
+- Nunca tocar Vicetagram ni sus repositorios, proyectos, bases de datos o credenciales.
+- No crear servicios de pago ni generar costos.
+- No crear Supabase WMS ni aplicar migraciones SQL. Solo revisar y documentar SQL/RLS.
+- No implementar login.
+- No generar identificadores GS1: usar exclusivamente WMS-UL- internos.
+- No declarar multiusuario/transaccional mientras la persistencia sea local.
+- No fusionar PR ni modificar la rama default sin autorización separada.
+
+### Evidencia inicial confirmada al ampliar esta autorización
+- SHA verificado: 1ce0802a0c8f9445e9224e72bede19513a444a2e.
+- GitHub Actions run 50093030852: SUCCESS; instalación, unit tests, lint y Production build verification completados.
+- Vercel deployment dpl_DSM3gkc9EHCAhShMKPvtnGWhCiQR: READY y asociado al mismo SHA; target reportado null, por lo tanto aún no es evidencia de Production.
+- El proyecto Vercel tiene SSO protection habilitado para todos salvo dominios personalizados. No alterar esa protección en esta autorización.
+- No se encontró package-lock.json en la rama: la reproducibilidad de dependencias sigue pendiente.
+- Los gates de seguridad/dependencias, operación integral, backup/restore y alias Production aún requieren evidencia antes de promover.
