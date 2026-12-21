@@ -31,6 +31,8 @@ begin
   perform pg_advisory_xact_lock(hashtextextended(p_idempotency_key,0));
   select id into v_first_movement from public.wms_movements where idempotency_key=p_idempotency_key;
   if v_first_movement is not null then return v_first_movement; end if;
+  select id into v_first_movement from public.wms_movements where left(idempotency_key,length(p_idempotency_key)+1)=p_idempotency_key || ':' order by created_at limit 1;
+  if v_first_movement is not null then return v_first_movement; end if;
   select * into v_count from public.wms_cycle_counts where id=p_count_id for update;
   if not found or v_count.status not in ('COUNTING','REVIEW') then raise exception 'COUNT_NOT_READY_TO_CLOSE'; end if;
   if not private.wms_has_access(v_count.warehouse_id,array['ADMIN','SUPERVISOR']) then raise exception 'SUPERVISOR_REQUIRED'; end if;
