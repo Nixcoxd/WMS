@@ -1,0 +1,10 @@
+revoke all on function public.wms_create_product(text,text,numeric,numeric,numeric,text) from public,anon;
+revoke all on function public.wms_create_location(uuid,text) from public,anon;
+revoke all on function public.wms_receive_goods(text,uuid,jsonb,text) from public,anon;
+revoke all on function public.wms_transfer_stock(uuid,uuid,uuid,numeric,text) from public,anon;
+revoke all on function public.wms_reserve_stock(text,text,jsonb,text) from public,anon;
+revoke all on function public.wms_create_cycle_count(text,uuid) from public,anon;
+revoke all on function public.wms_record_count(uuid,numeric) from public,anon;
+revoke all on function public.wms_post_cycle_count(uuid) from public,anon;
+revoke all on function public.wms_dispatch_order(uuid,text,text) from public,anon;
+revoke all on function public.wms_create_logistic_unit(text,text) from public,anon;
