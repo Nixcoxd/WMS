@@ -50,6 +50,7 @@ begin
   if p_handling_unit_id is not null and not exists(select 1 from public.wms_handling_units where id = p_handling_unit_id and warehouse_id = p_warehouse_id and status in ('OPEN','STORED')) then raise exception 'HANDLING_UNIT_NOT_AVAILABLE'; end if;
 
   perform pg_advisory_xact_lock(hashtextextended(p_idempotency_key, 0));
+  perform pg_advisory_xact_lock(hashtextextended(p_idempotency_key, 0));
   select id into v_movement_id from public.wms_movements where idempotency_key = p_idempotency_key;
   if v_movement_id is not null then return v_movement_id; end if;
 
@@ -93,6 +94,7 @@ begin
   if p_quantity is null or p_quantity <= 0 then raise exception 'QUANTITY_MUST_BE_POSITIVE'; end if;
   if p_idempotency_key is null or length(trim(p_idempotency_key)) < 12 then raise exception 'IDEMPOTENCY_KEY_REQUIRED'; end if;
   if not private.wms_has_access(p_warehouse_id, array['ADMIN','SUPERVISOR','OPERATOR']) then raise exception 'WAREHOUSE_ACCESS_DENIED'; end if;
+  perform pg_advisory_xact_lock(hashtextextended(p_idempotency_key, 0));
   select id into v_movement_id from public.wms_movements where idempotency_key = p_idempotency_key;
   if v_movement_id is not null then return v_movement_id; end if;
   select * into v_source from public.wms_stock where id = p_source_stock_id and warehouse_id = p_warehouse_id for update;
