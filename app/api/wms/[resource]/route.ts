@@ -3,7 +3,7 @@ export const runtime='nodejs';
 export const dynamic='force-dynamic';
 
 const tables:Record<string,string>={
- inventory:'wms_inventory?select=*,wms_products(sku,description),wms_warehouses(code,name),wms_locations(code)&order=created_at.desc&limit=200',
+ inventory:'wms_inventory?select=*,wms_products(sku,description),wms_warehouses(code,name),wms_locations(code,barcode_value),wms_logistic_units(sscc,sscc_scheme)&order=created_at.desc&limit=500',
  products:'wms_products?select=*&order=created_at.desc&limit=200',
  warehouses:'wms_warehouses?select=*&order=code.asc',
  locations:'wms_locations?select=*,wms_warehouses(code,name)&order=code.asc&limit=500',
