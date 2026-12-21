@@ -4,7 +4,7 @@
   "private": true,
   "scripts": {
     "dev": "next dev",
-    "build": "next build",
+    "build": "npm run test && next build",
     "start": "next start",
     "lint": "eslint .",
     "test": "node --test scripts/*.test.mjs"
@@ -25,5 +25,7 @@
     "eslint-config-next": "15.5.31",
     "typescript": "5.9.3"
   },
-  "overrides": { "postcss": "8.5.35" }
+  "overrides": {
+    "postcss": "8.5.35"
+  }
 }
