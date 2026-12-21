@@ -56,7 +56,8 @@ export async function POST(req:NextRequest){
   if(!productRes.ok)throw new Error('No se pudo consultar el catálogo de artículos');
   const products=await productRes.json() as Row[];const productMap=new Map(products.map(p=>[clean(p.sku),p]));
   const seen=new Set<string>();const prepared:Row[]=[];
-  for(let i=0;i<rows.length;i++){const x=rows[i];const location=locations.find(l=>clean(l.code).toUpperCase()===clean(x.location).toUpperCase());
+  for(let i=0;i<rows.length;i++){const x=rows[i];let location=locations.find(l=>clean(l.code).toUpperCase()===clean(x.location).toUpperCase());
+   if(clean(x.location)==='0-0-0'&&!location){const created=await rpc(c.url,c.headers,'wms_create_location',{w:warehouse.id,c:'0-0-0'});location={id:created,code:'0-0-0',warehouse_id:warehouse.id};locations.push(location);}
    if(!location){errors.push(`Fila ${i+1}: ubicación ${clean(x.location)} no existe en ${clean(warehouse.name)}. Créala primero en Maestros y ubicaciones.`);continue;}
    let product=productMap.get(clean(x.sku));
    if(!product){const id=await rpc(c.url,c.headers,'wms_create_product',{s:clean(x.sku),d:clean(x.description),n:x.net_kg_per_unit??null,g:x.gross_kg_per_unit??null,u:x.units_per_package??null,c:x.package_code??null});product={id,sku:clean(x.sku),description:clean(x.description)};productMap.set(clean(x.sku),product);}
