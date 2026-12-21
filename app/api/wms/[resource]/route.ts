@@ -14,12 +14,13 @@ const tables:Record<string,string>={
  users:'wms_profiles?select=id,username,display_name,role,active,created_at&order=username.asc',
  audit:'wms_audit_logs?select=*&order=created_at.desc&limit=200'
 };
-const roles:Record<string,string[]>={products:['admin_principal','admin','supervisor','recepcion','inventario'],locations:['admin_principal','admin','supervisor','inventario','recepcion'],receipts:['admin_principal','admin','supervisor','recepcion'],movements:['admin_principal','admin','supervisor','inventario'],counts:['admin_principal','admin','supervisor','inventario'],orders:['admin_principal','admin','supervisor','picking'],dispatches:['admin_principal','admin','supervisor','picking'],logistic_units:['admin_principal','admin','supervisor','recepcion','inventario']};
+const readPermissions:Record<string,string[]>={inventory:['inventory.view'],products:['products.view','products.create'],locations:['locations.view','locations.create'],receipts:['receipts.view','receipts.create'],movements:['movements.view','movements.transfer'],counts:['counts.view','counts.create'],orders:['orders.view','orders.create'],dispatches:['dispatches.view','dispatches.confirm'],logistic_units:['logistic_units.view','logistic_units.create'],audit:['audit.view']};
+const writePermissions:Record<string,string>={products:'products.create',locations:'locations.create',receipts:'receipts.create',movements:'movements.transfer',counts:'counts.create',orders:'orders.create',dispatches:'dispatches.confirm',logistic_units:'logistic_units.create'};
 async function client(req:NextRequest){
  const url=process.env.NEXT_PUBLIC_SUPABASE_URL,key=process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY,token=req.cookies.get('wms_access_token')?.value;
  if(!url||!key||!token) throw new Error('Sesión no válida');
  const headers={apikey:key,Authorization:`Bearer ${token}`,'Content-Type':'application/json'};
- const profileRes=await fetch(new URL('/rest/v1/wms_profiles?select=username,display_name,role,active&id=eq.'+encodeURIComponent((await (await fetch(new URL('/auth/v1/user',url),{headers,cache:'no-store'})).json()).id),url),{headers,cache:'no-store'});
+ const profileRes=await fetch(new URL('/rest/v1/wms_profiles?select=username,display_name,role,active,permissions&id=eq.'+encodeURIComponent((await (await fetch(new URL('/auth/v1/user',url),{headers,cache:'no-store'})).json()).id),url),{headers,cache:'no-store'});
  const p=(await profileRes.json())[0];
  if(!profileRes.ok||!p?.active) throw new Error('Cuenta WMS inactiva');
  return {url,headers,profile:p};
@@ -33,8 +34,9 @@ export async function GET(req:NextRequest,ctx:{params:Promise<{resource:string}>
    return NextResponse.json({profile:c.profile,kpis:{inventory:counts[0],receipts:counts[1],orders:counts[2],logisticUnits:counts[3]}});
   }
   const path=tables[resource]; if(!path) return NextResponse.json({error:'Módulo no disponible'},{status:404});
-  if(resource==='users'&&!['admin_principal','admin','supervisor'].includes(c.profile.role)) return NextResponse.json({error:'Permiso insuficiente'},{status:403});
-  if(resource==='audit'&&!['admin_principal','admin','supervisor','auditor'].includes(c.profile.role)) return NextResponse.json({error:'Permiso insuficiente'},{status:403});
+  const required=readPermissions[resource]||[];
+  if(c.profile.role!=='admin_principal' && required.length && !required.some(k=>c.profile.permissions?.[k]===true)) return NextResponse.json({error:'No tienes permiso para consultar este módulo.'},{status:403});
+  if(resource==='users' && c.profile.role!=='admin_principal') return NextResponse.json({error:'Solo NBETANCUR puede administrar usuarios.'},{status:403});
   const r=await fetch(new URL('/rest/v1/'+path,c.url),{headers:c.headers,cache:'no-store'});
   const data=await r.json(); return NextResponse.json(data,{status:r.status});
  }catch(e){return NextResponse.json({error:e instanceof Error?e.message:'Error interno'},{status:401})}
@@ -42,7 +44,7 @@ export async function GET(req:NextRequest,ctx:{params:Promise<{resource:string}>
 export async function POST(req:NextRequest,ctx:{params:Promise<{resource:string}>}){
  try{
   const {resource}=await ctx.params; const c=await client(req); const body=await req.json();
-  const allowed=roles[resource]; if(!allowed||!allowed.includes(c.profile.role)) return NextResponse.json({error:'Permiso insuficiente'},{status:403});
+  const required=writePermissions[resource]; if(!required || (c.profile.role!=='admin_principal' && c.profile.permissions?.[required]!==true)) return NextResponse.json({error:'No tienes permiso para realizar esta operación.'},{status:403});
   const actions:Record<string,{fn:string,args:Record<string,unknown>}>={
    products:{fn:'wms_create_product',args:{s:body.sku,d:body.description,n:body.net_kg_per_unit??null,g:body.gross_kg_per_unit??null,u:body.units_per_package??null,c:body.package_code??null}},
    locations:{fn:'wms_create_location',args:{w:body.warehouse_id,c:body.code}},
