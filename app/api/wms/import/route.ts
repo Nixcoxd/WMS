@@ -67,17 +67,14 @@ export async function POST(req:NextRequest){
   if(errors.length)return NextResponse.json({error:'No se inició la importación. Corrige las filas indicadas.',details:errors.slice(0,100),totalErrors:errors.length},{status:400});
   const service=process.env.SUPABASE_SERVICE_ROLE_KEY;if(!service)throw new Error('Falta configurar la clave administrativa del WMS.');
   const adminHeaders={apikey:service,Authorization:`Bearer ${service}`,'Content-Type':'application/json'};
-  const existingRes=await fetch(new URL('/rest/v1/wms_inventory?select=id,product_id,warehouse_id,location_id,lot,logistic_unit_id&warehouse_id=eq.'+encodeURIComponent(String(warehouse.id)),c.url),{headers:adminHeaders,cache:'no-store'});
-  if(!existingRes.ok)throw new Error('No se pudo comprobar si el inventario ya existe.');
-  const existing=await existingRes.json() as Row[];
+  
   const existingKeys=new Set(existing.map(v=>[v.product_id,v.warehouse_id,v.location_id,v.lot,v.logistic_unit_id||''].join('|')));
   const duplicate=prepared.find((x)=>existingKeys.has([x.product_id,warehouse.id,x.location_id,clean(x.lot),x.sscc?'PENDING':''].join('|')));
   if(duplicate)return NextResponse.json({error:'La carga fue detenida porque ya existe stock para una combinación de artículo/lote/ubicación. No se sumó ni sobrescribió inventario. Revisa el SKU '+clean(duplicate.sku)+'.'},{status:409});
-  const parentMap=new Map<string,string>();const lines:Row[]=[];const postImport:Row[]=[];
+  const parentMap=new Map<string,string>();const unitMap=new Map<string,string>();const lines:Row[]=[];const postImport:Row[]=[];
   for(let i=0;i<prepared.length;i++){const x=prepared[i];let parentId:string|null=null;
    if(clean(x.parent_sscc)){const parentCode=clean(x.parent_sscc).toUpperCase();if(!parentMap.has(parentCode)){const id=await rpc(c.url,c.headers,'wms_create_logistic_unit',{code:parentCode,scheme:'INTERNAL'});parentMap.set(parentCode,String(id));}parentId=parentMap.get(parentCode)!;}
-   const code=clean(x.sscc).toUpperCase()||'INT-PALLET-'+Date.now().toString(36).toUpperCase()+'-'+String(i+1).padStart(5,'0');
-   const lu=await rpc(c.url,c.headers,'wms_create_logistic_unit',{code,scheme:'INTERNAL'});
+   const explicit=clean(x.sscc).toUpperCase();const unitKey=explicit||'AUTO:'+String(i);let lu=unitMap.get(unitKey);if(!lu){const code=explicit||'INT-RAN-IMP-'+Date.now().toString(36).toUpperCase()+'-'+String(i+1).padStart(5,'0');lu=String(await rpc(c.url,c.headers,'wms_create_logistic_unit',{code,scheme:'INTERNAL'}));unitMap.set(unitKey,lu);}
    if(parentId){const patch=await fetch(new URL('/rest/v1/wms_logistic_units?id=eq.'+encodeURIComponent(String(lu)),c.url),{method:'PATCH',headers:{...adminHeaders,Prefer:'return=minimal'},body:JSON.stringify({sscc_parent_id:parentId}),cache:'no-store'});if(!patch.ok)throw new Error('No se pudo vincular el SSCC padre en la fila '+(i+1));}
    lines.push({product_id:x.product_id,location_id:x.location_id,logistic_unit_id:lu,lot:clean(x.lot),quantity:Number(x.quantity),net_kg:Number(x.net_kg||0),gross_kg:Number(x.gross_kg||0),manufactured_on:x.manufactured_on||null,expires_on:x.expires_on||null,package_count:Number(x.package_count||0),package_code:clean(x.package_code)||null});
    postImport.push({product_id:x.product_id,location_id:x.location_id,logistic_unit_id:lu,lot:clean(x.lot),reserved_units:Number(x.reserved||0),received_on:x.received_on||null,info1:x.info1??null,info2:x.info2??null,package_count:Number(x.package_count||0),package_code:clean(x.package_code)||null});
