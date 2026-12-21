@@ -49,6 +49,7 @@ begin
   if not exists(select 1 from public.wms_locations where id = p_location_id and warehouse_id = p_warehouse_id and active) then raise exception 'LOCATION_NOT_FOUND'; end if;
   if p_handling_unit_id is not null and not exists(select 1 from public.wms_handling_units where id = p_handling_unit_id and warehouse_id = p_warehouse_id and status in ('OPEN','STORED')) then raise exception 'HANDLING_UNIT_NOT_AVAILABLE'; end if;
 
+  perform pg_advisory_xact_lock(hashtextextended(p_idempotency_key, 0));
   select id into v_movement_id from public.wms_movements where idempotency_key = p_idempotency_key;
   if v_movement_id is not null then return v_movement_id; end if;
 
