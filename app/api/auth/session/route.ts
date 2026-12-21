@@ -7,7 +7,7 @@ export async function GET(req:NextRequest){
  const auth=await fetch(new URL('/auth/v1/user',url),{headers,cache:'no-store'});
  if(!auth.ok)return NextResponse.json({authenticated:false},{status:401});
  const user=await auth.json();
- const r=await fetch(new URL('/rest/v1/wms_profiles?select=username,display_name,role,active&id=eq.'+encodeURIComponent(user.id),url),{headers,cache:'no-store'});
+ const r=await fetch(new URL('/rest/v1/wms_profiles?select=username,display_name,role,active,permissions&id=eq.'+encodeURIComponent(user.id),url),{headers,cache:'no-store'});
  const rows=await r.json(); const p=rows[0];
  if(!p?.active)return NextResponse.json({authenticated:false},{status:403});
  return NextResponse.json({authenticated:true,profile:p});
