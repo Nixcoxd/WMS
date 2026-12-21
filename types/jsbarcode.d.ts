@@ -1,11 +1,14 @@
 declare module 'jsbarcode' {
-  interface JsBarcodeOptions {
+  type JsBarcodeOptions = {
     format?: string;
+    lineColor?: string;
+    width?: number;
+    height?: number;
     displayValue?: boolean;
     fontSize?: number;
-    height?: number;
     margin?: number;
-  }
-  function JsBarcode(element: SVGElement | string, value: string, options?: JsBarcodeOptions): void;
+    textMargin?: number;
+  };
+  function JsBarcode(element: SVGElement, value: string, options?: JsBarcodeOptions): SVGElement;
   export default JsBarcode;
 }

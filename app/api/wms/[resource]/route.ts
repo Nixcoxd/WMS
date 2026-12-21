@@ -1,0 +1,143 @@
+import { NextRequest, NextResponse } from 'next/server';
+export const runtime='nodejs';
+export const dynamic='force-dynamic';
+
+const tables:Record<string,string>={
+ inventory:'wms_inventory?select=*,wms_products(sku,description),wms_warehouses(code,name),wms_locations(code,barcode_value),wms_logistic_units(sscc,sscc_scheme)&order=created_at.desc&limit=500',
+ products:'wms_products?select=*&order=created_at.desc&limit=200',
+ warehouses:'wms_warehouses?select=*&order=code.asc',
+ locations:'wms_locations?select=*,wms_warehouses(code,name)&order=code.asc&limit=500',
+ receipts:'wms_receipts?select=*,wms_warehouses(code,name)&order=created_at.desc&limit=100',
+ movements:'wms_movements?select=*,wms_products(sku,description)&order=created_at.desc&limit=200',
+ counts:'wms_cycle_counts?select=*,wms_warehouses(code,name)&order=created_at.desc&limit=100',
+ orders:'wms_orders?select=*,wms_order_lines(*)&order=created_at.desc&limit=100',
+ dispatches:'wms_dispatches?select=*&order=dispatched_at.desc&limit=100',
+ logistic_units:'wms_logistic_units?select=*&order=created_at.desc&limit=200',
+ users:'wms_profiles?select=id,username,display_name,role,active,permissions,created_at&order=username.asc',
+ audit:'wms_audit_logs?select=*&order=created_at.desc&limit=200'
+};
+const readPermissions:Record<string,string[]>={inventory:['inventory.view'],products:['products.view','products.create','orders.create','receipts.create','picking.prepare'],warehouses:['locations.view','locations.create','orders.create','receipts.create'],locations:['locations.view','locations.create'],receipts:['receipts.view','receipts.create'],movements:['movements.view','movements.transfer'],counts:['counts.view','counts.create'],orders:['orders.view','orders.create'],dispatches:['dispatches.view','dispatches.confirm'],logistic_units:['logistic_units.view','logistic_units.create'],audit:['audit.view']};
+const writePermissions:Record<string,string>={products:'products.create',locations:'locations.create',receipts:'receipts.create',movements:'movements.transfer',counts:'counts.create',orders:'orders.create',dispatches:'dispatches.confirm',logistic_units:'logistic_units.create'};
+const permissionKeys=new Set([
+'inventory.view','products.view','products.create','products.edit','products.adjust','products.trace','products.export',
+'receipts.view','receipts.create','receipts.confirm','receipts.edit','receipts.history',
+'orders.view','orders.create','orders.edit','orders.approve','orders.cancel','orders.status',
+'picking.view','picking.prepare','picking.confirm','dispatches.create','dispatches.confirm','dispatches.guide','dispatches.history',
+'movements.view','movements.transfer','movements.confirm','movements.history',
+'counts.view','counts.create','counts.record','counts.post','reports.view','reports.export','audit.view',
+'locations.view','locations.create','locations.manage','settings.manage','logistic_units.view','logistic_units.create'
+]);
+const staffRoles=new Set(['recepcion','inventario','picking','supervisor','auditor','admin']);
+function cleanPermissions(input:unknown){
+ const result:Record<string,boolean>={};
+ if(input&&typeof input==='object'&&!Array.isArray(input))for(const [key,value] of Object.entries(input))if(permissionKeys.has(key)&&value===true)result[key]=true;
+ return result;
+}
+async function client(req:NextRequest){
+ const url=process.env.NEXT_PUBLIC_SUPABASE_URL,key=process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY,token=req.cookies.get('wms_access_token')?.value;
+ if(!url||!key||!token)throw new Error('Sesión no válida');
+ const headers={apikey:key,Authorization:`Bearer ${token}`,'Content-Type':'application/json'};
+ const authRes=await fetch(new URL('/auth/v1/user',url),{headers,cache:'no-store'});
+ if(!authRes.ok)throw new Error('Sesión no válida');
+ const authUser=await authRes.json() as {id?:string};
+ if(!authUser.id)throw new Error('Sesión no válida');
+ const profileRes=await fetch(new URL('/rest/v1/wms_profiles?select=username,display_name,role,active,permissions&id=eq.'+encodeURIComponent(authUser.id),url),{headers,cache:'no-store'});
+ const rows=profileRes.ok?await profileRes.json():[];
+ const profile=rows[0];
+ if(!profile?.active)throw new Error('Cuenta WMS inactiva');
+ return {url,headers,profile,userId:authUser.id};
+}
+function isMainAdmin(c:Awaited<ReturnType<typeof client>>){
+ return c.profile.username==='NBETANCUR'&&c.profile.role==='admin_principal';
+}
+function adminHeaders(){
+ const key=process.env.SUPABASE_SERVICE_ROLE_KEY;
+ if(!key)throw new Error('Configuración administrativa pendiente: falta SUPABASE_SERVICE_ROLE_KEY.');
+ return {apikey:key,Authorization:`Bearer ${key}`,'Content-Type':'application/json'};
+}
+async function auditAdmin(url:string,headers:Record<string,string>,actor:string,action:string,entityId:string,before:unknown,after:unknown){
+ const r=await fetch(new URL('/rest/v1/wms_audit_logs',url),{method:'POST',headers:{...headers,Prefer:'return=minimal'},body:JSON.stringify({actor_id:actor,action,entity:'user',entity_id:entityId,before_data:before,after_data:after}),cache:'no-store'});
+ if(!r.ok)throw new Error('El cambio se guardó, pero no se pudo registrar su auditoría. Revisa el registro antes de repetir la operación.');
+}
+export async function GET(req:NextRequest,ctx:{params:Promise<{resource:string}>}){
+ try{
+  const {resource}=await ctx.params;const c=await client(req);
+  if(resource==='dashboard'){
+   const names=['wms_inventory','wms_receipts','wms_orders','wms_logistic_units'];
+   const counts=await Promise.all(names.map(async n=>{const r=await fetch(new URL('/rest/v1/'+n+'?select=id',c.url),{headers:{...c.headers,Prefer:'count=exact'},method:'HEAD',cache:'no-store'});return Number(r.headers.get('content-range')?.split('/')[1]||0)}));
+   return NextResponse.json({profile:c.profile,kpis:{inventory:counts[0],receipts:counts[1],orders:counts[2],logisticUnits:counts[3]}});
+  }
+  const path=tables[resource];if(!path)return NextResponse.json({error:'Módulo no disponible'},{status:404});
+  if(resource==='users'&&!isMainAdmin(c))return NextResponse.json({error:'Solo NBETANCUR puede administrar usuarios.'},{status:403});
+  const required=readPermissions[resource]||[];
+  if(!isMainAdmin(c)&&required.length&&!required.some(k=>c.profile.permissions?.[k]===true))return NextResponse.json({error:'No tienes permiso para consultar este módulo.'},{status:403});
+  const r=await fetch(new URL('/rest/v1/'+path,c.url),{headers:c.headers,cache:'no-store'});
+  const data=await r.json();return NextResponse.json(data,{status:r.status});
+ }catch(e){return NextResponse.json({error:e instanceof Error?e.message:'Error interno'},{status:401})}
+}
+export async function POST(req:NextRequest,ctx:{params:Promise<{resource:string}>}){
+ try{
+  const {resource}=await ctx.params;const c=await client(req);const body=await req.json();
+  if(resource==='users'){
+   if(!isMainAdmin(c))return NextResponse.json({error:'Solo NBETANCUR puede crear trabajadores.'},{status:403});
+   const h=adminHeaders();
+   const username=typeof body.username==='string'?body.username.trim().toUpperCase():'';
+   const displayName=typeof body.display_name==='string'?body.display_name.trim().slice(0,80):'';
+   const password=typeof body.password==='string'?body.password:'';
+   const role=typeof body.role==='string'?body.role:'';
+   if(!/^[A-Z0-9._-]{3,32}$/.test(username)||username==='NBETANCUR'||!displayName||!staffRoles.has(role)||password.length<12||password.length>128)
+    return NextResponse.json({error:'Revisa usuario, nombre, cargo y contraseña (mínimo 12 caracteres).'}, {status:400});
+   const permissions=cleanPermissions(body.permissions);
+   const email=`${username.toLowerCase()}@wms.ranchillo.invalid`;
+   const exists=await fetch(new URL('/rest/v1/wms_profiles?select=id&username=eq.'+encodeURIComponent(username),c.url),{headers:h,cache:'no-store'});
+   if(!exists.ok)return NextResponse.json({error:'No se pudo verificar si el usuario ya existe.'},{status:503});
+   if((await exists.json()).length)return NextResponse.json({error:'Ya existe un trabajador con ese usuario.'},{status:409});
+   const created=await fetch(new URL('/auth/v1/admin/users',c.url),{method:'POST',headers:h,body:JSON.stringify({email,password,email_confirm:true,app_metadata:{wms_account:'ranchillo'},user_metadata:{display_name:displayName}}),cache:'no-store'});
+   const authUser=await created.json().catch(()=>null) as {id?:string}|null;
+   if(!created.ok||!authUser?.id)return NextResponse.json({error:'No se pudo crear la cuenta de acceso. Comprueba si el nombre ya está ocupado.'},{status:409});
+   const inserted=await fetch(new URL('/rest/v1/wms_profiles',c.url),{method:'POST',headers:{...h,Prefer:'return=minimal'},body:JSON.stringify({id:authUser.id,username,display_name:displayName,role,active:true,permissions}),cache:'no-store'});
+   if(!inserted.ok){
+    await fetch(new URL('/auth/v1/admin/users/'+encodeURIComponent(authUser.id),c.url),{method:'DELETE',headers:h,cache:'no-store'}).catch(()=>undefined);
+    return NextResponse.json({error:'No se pudo crear el perfil WMS; se revirtió la cuenta de autenticación.'},{status:500});
+   }
+   await auditAdmin(c.url,h,c.userId,'user.create',authUser.id,null,{username,display_name:displayName,role,active:true,permissions});
+   return NextResponse.json({ok:true,id:authUser.id,username},{status:201});
+  }
+  const required=writePermissions[resource];
+  if(!required||(!isMainAdmin(c)&&c.profile.permissions?.[required]!==true))return NextResponse.json({error:'No tienes permiso para realizar esta operación.'},{status:403});
+  const actions:Record<string,{fn:string,args:Record<string,unknown>}>={
+   products:{fn:'wms_create_product',args:{s:body.sku,d:body.description,n:body.net_kg_per_unit??null,g:body.gross_kg_per_unit??null,u:body.units_per_package??null,c:body.package_code??null}},
+   locations:{fn:'wms_create_location',args:{w:body.warehouse_id,c:body.code}},
+   receipts:{fn:'wms_receive_goods',args:{r:body.receipt_no,w:body.warehouse_id,lines:body.lines,ref:body.reference??null}},
+   movements:{fn:'wms_transfer_stock',args:{i:body.inventory_id,tw:body.to_warehouse_id,tl:body.to_location_id,q:body.quantity,idem:body.idempotency_key}},
+   orders:{fn:'wms_reserve_stock_for_warehouse',args:{no:body.order_no,cust:body.customer,w:body.warehouse_id,notes:body.notes??null,lines:body.lines,idem:body.idempotency_key}},
+   counts:{fn:'wms_create_cycle_count',args:{no:body.count_no,w:body.warehouse_id}},
+   dispatches:{fn:'wms_dispatch_order',args:{oid:body.order_id,dno:body.dispatch_no,guide:body.guide_no}},
+   logistic_units:{fn:'wms_create_logistic_unit',args:{code:body.sscc,scheme:'INTERNAL'}}
+  };
+  const action=actions[resource];if(!action)return NextResponse.json({error:'Acción no implementada'},{status:400});
+  const r=await fetch(new URL('/rest/v1/rpc/'+action.fn,c.url),{method:'POST',headers:c.headers,body:JSON.stringify(action.args),cache:'no-store'});
+  const data=await r.json().catch(()=>null);return NextResponse.json({ok:r.ok,data,error:r.ok?undefined:(data?.message||'No se pudo completar la operación')},{status:r.status});
+ }catch(e){return NextResponse.json({error:e instanceof Error?e.message:'Error interno'},{status:401})}
+}
+export async function PATCH(req:NextRequest,ctx:{params:Promise<{resource:string}>}){
+ try{
+  const {resource}=await ctx.params;if(resource!=='users')return NextResponse.json({error:'Acción no disponible'},{status:404});
+  const c=await client(req);if(!isMainAdmin(c))return NextResponse.json({error:'Solo NBETANCUR puede modificar trabajadores.'},{status:403});
+  const body=await req.json();const id=typeof body.id==='string'?body.id:'';
+  if(!id||id===c.userId)return NextResponse.json({error:'No puedes modificar tu propia cuenta administrativa.'},{status:400});
+  const h=adminHeaders();
+  const beforeRes=await fetch(new URL('/rest/v1/wms_profiles?select=id,username,display_name,role,active,permissions&id=eq.'+encodeURIComponent(id)+'&role=neq.admin_principal',c.url),{headers:h,cache:'no-store'});
+  const beforeRows=beforeRes.ok?await beforeRes.json():[];
+  const before=beforeRows[0];if(!before)return NextResponse.json({error:'Trabajador no encontrado o cuenta protegida.'},{status:404});
+  const patch:Record<string,unknown>={};
+  if(typeof body.active==='boolean')patch.active=body.active;
+  if(body.permissions!==undefined)patch.permissions=cleanPermissions(body.permissions);
+  if(!Object.keys(patch).length)return NextResponse.json({error:'No hay cambios para guardar.'},{status:400});
+  const updated=await fetch(new URL('/rest/v1/wms_profiles?id=eq.'+encodeURIComponent(id)+'&role=neq.admin_principal',c.url),{method:'PATCH',headers:{...h,Prefer:'return=representation'},body:JSON.stringify(patch),cache:'no-store'});
+  const rows=updated.ok?await updated.json():[];
+  if(!updated.ok||!rows.length)return NextResponse.json({error:'No se pudieron guardar los cambios del trabajador.'},{status:updated.status||500});
+  await auditAdmin(c.url,h,c.userId,body.active!==undefined?'user.status':'user.permissions',id,before,rows[0]);
+  return NextResponse.json({ok:true,user:rows[0]});
+ }catch(e){return NextResponse.json({error:e instanceof Error?e.message:'Error interno'},{status:500})}
+}
