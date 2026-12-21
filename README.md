@@ -1,39 +1,24 @@
-# WMS RANCHILLO — migración independiente
+# WMS Ranchillo 2.0 — reconstrucción limpia
 
-Aplicación local Next.js App Router para migrar el sistema WMS fuente. El proyecto está aislado: no está conectado a repositorios, bases de datos o despliegues externos.
+Aplicación WMS mobile-first reconstruida desde una base limpia. Arquitectura objetivo: Next.js, PostgreSQL/Supabase independiente, autenticación, RBAC, inventario transaccional, trazabilidad por lote/SSCC y auditoría.
 
-## Ejecutar localmente
+## Desarrollo
+- Node.js 22
+- `npm ci`
+- `npm run dev`
+- `npm test`
+- `npm run lint`
+- `npm run build`
 
-```bash
-npm install
-npm run dev
-```
+## Variables de entorno
+Configurar únicamente en el proyecto WMS de Vercel:
+- `NEXT_PUBLIC_SUPABASE_URL`
+- `NEXT_PUBLIC_SUPABASE_ANON_KEY`
 
-Abrir `http://localhost:3000`.
+No conectar este sistema a la organización/proyecto Supabase de Vicetagram. Hasta que exista un backend WMS propio, la interfaz muestra estado de configuración y no simula persistencia multiusuario.
 
-## Funciones migradas en esta iteración
+## Datos heredados
+La carga heredada se conserva intacta como respaldo en `backups/legacy/stock-insumos.json.gz`. No se importa ni se borra automáticamente. Su eventual eliminación requiere comprobar restauración en el backend WMS.
 
-- Dashboard y maestro de inventario de 19 campos.
-- Almacenes `INSUMOS` (racks) y `and insumos` (muelle de recepción/despacho).
-- Recepción, traslados, picking local y conteo cíclico.
-- Importación Excel/CSV con encabezados normalizados y descarte de filas inválidas/duplicadas dentro del archivo.
-- SSCC de 18 dígitos con validación GS1 y generación usando el prefijo heredado `00780` (requiere validar la asignación GS1 antes de producción).
-- Vista de impresión, exportación EPL multiartículo por SSCC, CSV, respaldo y restauración JSON.
-- HTML original conservado en `public/legacy/index.html`.
-
-La migración funcional todavía no está completa: ver `docs/MIGRATION.md` para los módulos pendientes.
-
-## Pruebas
-
-```bash
-npm test
-npm run build
-```
-
-Las pruebas unitarias del dominio están en `scripts/domain.test.mjs`. En esta entrega pasan 6/6. La compilación Next.js queda pendiente de ejecutar con dependencias instaladas.
-
-## Backend e infraestructura
-
-`docs/backend-schema-draft.sql` es un borrador local no aplicado. Incluye tablas, RLS, auditoría y RPC transaccionales. No se creó ningún proyecto Supabase, repositorio GitHub ni proyecto Vercel. La solicitud de infraestructura está preparada en `docs/INFRASTRUCTURE-APPROVAL.md`, pero no autoriza su creación.
-
-**No usar todavía para registrar inventario productivo:** `localStorage` es local al navegador, no multiusuario ni transaccional. Primero completar backend, pruebas de permisos, validación de datos y pruebas físicas con impresora/archivos reales.
+## Módulos
+Maestros, almacenes/ubicaciones, recepción, inventario por lote y unidad logística, movimientos, conteo, reposición, picking, despacho, SSCC, informes, usuarios/roles y auditoría.
