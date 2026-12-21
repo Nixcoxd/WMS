@@ -14,7 +14,7 @@ const tables:Record<string,string>={
  users:'wms_profiles?select=id,username,display_name,role,active,created_at&order=username.asc',
  audit:'wms_audit_logs?select=*&order=created_at.desc&limit=200'
 };
-const readPermissions:Record<string,string[]>={inventory:['inventory.view'],products:['products.view','products.create'],locations:['locations.view','locations.create'],receipts:['receipts.view','receipts.create'],movements:['movements.view','movements.transfer'],counts:['counts.view','counts.create'],orders:['orders.view','orders.create'],dispatches:['dispatches.view','dispatches.confirm'],logistic_units:['logistic_units.view','logistic_units.create'],audit:['audit.view']};
+const readPermissions:Record<string,string[]>={inventory:['inventory.view'],products:['products.view','products.create','orders.create','receipts.create','picking.prepare'],locations:['locations.view','locations.create'],receipts:['receipts.view','receipts.create'],movements:['movements.view','movements.transfer'],counts:['counts.view','counts.create'],orders:['orders.view','orders.create'],dispatches:['dispatches.view','dispatches.confirm'],logistic_units:['logistic_units.view','logistic_units.create'],audit:['audit.view']};
 const writePermissions:Record<string,string>={products:'products.create',locations:'locations.create',receipts:'receipts.create',movements:'movements.transfer',counts:'counts.create',orders:'orders.create',dispatches:'dispatches.confirm',logistic_units:'logistic_units.create'};
 async function client(req:NextRequest){
  const url=process.env.NEXT_PUBLIC_SUPABASE_URL,key=process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY,token=req.cookies.get('wms_access_token')?.value;
