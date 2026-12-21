@@ -1,5 +1,5 @@
 'use client';
-import {useEffect,useState} from 'react';
+import {useCallback,useEffect,useState} from 'react';
 import JsBarcode from 'jsbarcode';
 import {Barcode,Printer,RefreshCw,Tag,MapPin,AlertTriangle} from 'lucide-react';
 type Row=Record<string,unknown>;
@@ -8,8 +8,8 @@ const one=(v:unknown):Row=>Array.isArray(v)?(v[0] as Row||{}):(v as Row||{});
 const date=(v:unknown)=>{if(!v)return '—';const x=String(v).slice(0,10).split('-');return x.length===3?x.reverse().join('/'):String(v);};
 export default function Labels(){
  const [inventory,setInventory]=useState<Row[]>([]),[locations,setLocations]=useState<Row[]>([]),[busy,setBusy]=useState(true),[error,setError]=useState('');
- async function load(){setBusy(true);setError('');try{const [a,b]=await Promise.all(['/api/wms/inventory','/api/wms/locations'].map(async u=>{const r=await fetch(u,{cache:'no-store'});const d=await r.json();if(!r.ok)throw Error(d.error||'No se pudieron cargar los datos');return d;}));setInventory(a);setLocations(b);}catch(e){setError(e instanceof Error?e.message:'Error de conexión');}finally{setBusy(false);}}
- useEffect(()=>{void load();},[]);
+ const load=useCallback(async()=>{setBusy(true);setError('');try{const [a,b]=await Promise.all(['/api/wms/inventory','/api/wms/locations'].map(async u=>{const r=await fetch(u,{cache:'no-store'});const d=await r.json();if(!r.ok)throw Error(d.error||'No se pudieron cargar los datos');return d;}));setInventory(a);setLocations(b);}catch(e){setError(e instanceof Error?e.message:'Error de conexión');}finally{setBusy(false);}},[]);
+ useEffect(()=>{void load();},[load]);
  useEffect(()=>{if(busy)return;document.querySelectorAll<SVGSVGElement>('svg[data-barcode]').forEach(svg=>{const code=svg.dataset.barcode;if(!code)return;try{JsBarcode(svg,code,{format:'CODE128',lineColor:'#111111',width:1.45,height:39,displayValue:true,fontSize:10,margin:2,textMargin:2});}catch{svg.innerHTML='';}});},[busy,inventory,locations]);
  const productLabels=inventory.map(row=>{const p=one(row.wms_products),w=one(row.wms_warehouses),l=one(row.wms_locations),u=one(row.wms_logistic_units);return {id:s(row.id),sku:s(p.sku),description:s(p.description),lot:s(row.lot),received:date(row.received_on),manufactured:date(row.manufactured_on),expires:date(row.expires_on),sscc:s(u.sscc),warehouse:s(w.name||w.code),location:s(l.code),quantity:s(row.total_units)};}).filter(x=>x.sscc);
  const locationLabels=locations.map(row=>{const w=one(row.wms_warehouses);return {id:s(row.id),warehouse:s(w.name||w.code),code:s(row.code),barcode:s(row.barcode_value)||('LOC-'+s(w.code)+'-'+s(row.code))};});
