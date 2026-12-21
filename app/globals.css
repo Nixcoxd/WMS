@@ -204,3 +204,35 @@
  .location-print-label{min-height:48mm!important}
  .barcode-svg{max-height:17mm!important}
 }
+
+/* Handheld barcode scanning */
+.scanner-module{display:grid;gap:15px;margin-top:22px}
+.scanner-intro{display:flex;align-items:center;gap:14px;padding:18px;background:#fff;border:1px solid var(--line);border-radius:11px}
+.scanner-icon{width:44px;height:44px;display:grid;place-items:center;flex-shrink:0;border-radius:11px;background:#e8f7f5;color:#168c87}
+.scanner-intro>div:nth-child(2){flex:1;min-width:0}
+.scanner-intro h2{font:800 18px Manrope;color:#26384b;margin:5px 0}
+.scanner-intro p{font-size:11px;color:#71838a;line-height:1.5;margin:0}
+.scanner-input-panel{display:grid;gap:9px;padding:20px;background:#fff;border:1px solid var(--line);border-radius:10px}
+.scanner-input-panel label{font:700 11px Manrope;color:#405166}
+.scanner-input-row{display:flex;gap:9px}
+.scanner-input-row input{flex:1;min-width:0;border:1px solid #9bcac4;border-radius:8px;padding:13px 14px;font:700 14px 'DM Sans';letter-spacing:.4px;outline-color:#168c87}
+.scanner-input-row button{justify-content:center}
+.scanner-input-panel small{font-size:10px;color:#839198;line-height:1.5}
+.scan-ready,.scan-not-found{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:9px;min-height:190px;padding:25px;border:1px dashed #cbdad6;border-radius:10px;background:#fff;color:#168c87;text-align:center}
+.scan-ready b,.scan-not-found b{font:800 14px Manrope;color:#26384b}
+.scan-ready span,.scan-not-found span,.scan-not-found p{font-size:11px;color:#71838a;line-height:1.6;margin:0}
+.scan-not-found{color:#ad7a31;background:#fffaf1;border-color:#ecd9b8}
+.scan-result{padding:17px;background:#fff;border:1px solid var(--line);border-radius:10px}
+.scan-result-title{display:flex;align-items:center;gap:11px;padding-bottom:13px;border-bottom:1px solid var(--line);color:#168c87}
+.scan-result-title div{display:grid;gap:4px}
+.scan-result-title b{font:800 13px Manrope;color:#26384b}
+.scan-result-title span{font-size:10px;color:#71838a;overflow-wrap:anywhere}
+.scan-stock-list{display:grid}
+.scan-stock-row{display:flex;align-items:center;gap:11px;padding:12px 2px;border-bottom:1px solid #edf2f1;color:#168c87}
+.scan-stock-row:last-child{border-bottom:0}
+.scan-stock-row>div{display:grid;gap:4px;flex:1;min-width:0}
+.scan-stock-row b{font:700 11px Manrope;color:#26384b}
+.scan-stock-row span{font-size:10px;color:#71838a;overflow-wrap:anywhere}
+.scan-stock-row strong{font:800 12px Manrope;color:#26384b;white-space:nowrap}
+.scan-empty{font-size:11px;color:#839198}
+@media(max-width:700px){.scanner-intro{align-items:flex-start;flex-wrap:wrap}.scanner-intro .secondary-button{width:100%;justify-content:center}.scanner-input-row{flex-direction:column}.scanner-input-row button{min-height:42px}.scan-stock-row{align-items:flex-start;flex-wrap:wrap}.scan-stock-row strong{margin-left:29px}}
