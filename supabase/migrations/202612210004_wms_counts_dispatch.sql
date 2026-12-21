@@ -62,6 +62,9 @@ returns uuid language plpgsql security definer set search_path = pg_catalog, pub
 declare v_user uuid := auth.uid(); v_dispatch public.wms_dispatches%rowtype; v_movement uuid;
 begin
   if v_user is null then raise exception 'AUTH_REQUIRED'; end if;
+  perform pg_advisory_xact_lock(hashtextextended('dispatch-confirm:' || p_dispatch_id::text,0));
+  select id into v_movement from public.wms_movements where idempotency_key='dispatch-confirm:' || p_dispatch_id::text;
+  if v_movement is not null then return v_movement; end if;
   select * into v_dispatch from public.wms_dispatches where id=p_dispatch_id for update;
   if not found or v_dispatch.status <> 'LOADING' then raise exception 'DISPATCH_NOT_READY'; end if;
   if not private.wms_has_access(v_dispatch.warehouse_id,array['ADMIN','SUPERVISOR']) then raise exception 'SUPERVISOR_REQUIRED'; end if;
