@@ -133,7 +133,7 @@
 .warehouse3d-head>div:nth-child(2){flex:1}
 .warehouse3d-head h2,.labels-heading h2{font:800 18px Manrope;color:#26384b;margin:5px 0}
 .warehouse3d-head p,.labels-heading p{font-size:11px;color:#71838a;margin:0;line-height:1.5}
-.warehouse3d-controls{display:flex;align-items:end;gap:12px;flex-wrap:wrap;padding:14px;background:#fff;border:1px solid var(--line);border-radius:9px}
+.warehouse3d-controls{display:flex;align-items:flex-end;gap:12px;flex-wrap:wrap;padding:14px;background:#fff;border:1px solid var(--line);border-radius:9px}
 .warehouse3d-controls label{display:grid;gap:6px;min-width:200px;font-size:10px;font-weight:700;color:#52666b}
 .warehouse3d-controls select{border:1px solid #cddfdd;border-radius:7px;background:white;padding:9px 11px;font:12px 'DM Sans';color:#34465b}
 .warehouse3d-stat{display:grid;gap:2px;min-width:82px;padding:5px 12px;border-left:1px solid var(--line)}
