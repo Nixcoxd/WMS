@@ -40,7 +40,9 @@ export async function POST(req:NextRequest){
    if(!(Number(x.quantity)>0))errors.push(`Fila ${n}: Total Unids debe ser mayor que cero.`);
    if(Number(x.reserved||0)<0||Number(x.reserved||0)>Number(x.quantity||0))errors.push(`Fila ${n}: Reserva no puede superar Total Unids.`);
    if(Number(x.net_kg||0)<0||Number(x.gross_kg||0)<0)errors.push(`Fila ${n}: los pesos no pueden ser negativos.`);
-   if(x.sscc&& !/^INT-[A-Z0-9-]{4,60}$/.test(clean(x.sscc).toUpperCase()))errors.push(`Fila ${n}: el SSCC debe ser interno y comenzar con INT-. No se admite codificación GS1.`);\n   if(x.parent_sscc&& !/^INT-[A-Z0-9-]{4,60}$/.test(clean(x.parent_sscc).toUpperCase()))errors.push(`Fila ${n}: SSCC Padre debe ser un código interno que comience con INT-.`);\n   if(x.available!==undefined&&x.available!==''&&Number(x.available)!==Number(x.quantity||0)-Number(x.reserved||0))errors.push(`Fila ${n}: Disponible debe ser igual a Total Unids menos Reserva.`);
+   if(x.sscc&& !/^INT-[A-Z0-9-]{4,60}$/.test(clean(x.sscc).toUpperCase()))errors.push(`Fila ${n}: el SSCC debe ser interno y comenzar con INT-. No se admite codificación GS1.`);
+   if(x.parent_sscc&& !/^INT-[A-Z0-9-]{4,60}$/.test(clean(x.parent_sscc).toUpperCase()))errors.push(`Fila ${n}: SSCC Padre debe ser un código interno que comience con INT-.`);
+   if(x.available!==undefined&&x.available!==''&&Number(x.available)!==Number(x.quantity||0)-Number(x.reserved||0))errors.push(`Fila ${n}: Disponible debe ser igual a Total Unids menos Reserva.`);
   }
   if(errors.length)return NextResponse.json({error:'Hay filas que requieren corrección.',details:errors.slice(0,100),totalErrors:errors.length},{status:400});
   const warehouseNames=new Set(rows.map(x=>clean(x.warehouse).toUpperCase()));
