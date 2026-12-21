@@ -60,8 +60,8 @@ export async function POST(req:NextRequest){
    if(!location){errors.push(`Fila ${i+1}: ubicación ${clean(x.location)} no existe en ${clean(warehouse.name)}. Créala primero en Maestros y ubicaciones.`);continue;}
    let product=productMap.get(clean(x.sku));
    if(!product){const id=await rpc(c.url,c.headers,'wms_create_product',{s:clean(x.sku),d:clean(x.description),n:x.net_kg_per_unit??null,g:x.gross_kg_per_unit??null,u:x.units_per_package??null,c:x.package_code??null});product={id,sku:clean(x.sku),description:clean(x.description)};productMap.set(clean(x.sku),product);}
-   const key=[product.id,warehouse.id,location.id,clean(x.lot),clean(x.sscc)].join('|');
-   if(seen.has(key)){errors.push(`Fila ${i+1}: registro duplicado dentro del Excel (SKU/lote/ubicación/SSCC).`);continue;}seen.add(key);
+   const explicitSscc=clean(x.sscc).toUpperCase();const key=[product.id,warehouse.id,location.id,clean(x.lot),explicitSscc].join('|');
+   if(explicitSscc&&seen.has(key)){errors.push(`Fila ${i+1}: combinación SKU/lote/ubicación/SSCC repetida en el Excel.`);continue;}if(explicitSscc)seen.add(key);
    prepared.push({...x,product_id:product.id,location_id:location.id});
   }
   if(errors.length)return NextResponse.json({error:'No se inició la importación. Corrige las filas indicadas.',details:errors.slice(0,100),totalErrors:errors.length},{status:400});
