@@ -2,7 +2,7 @@
 /* Datos no conectados: el panel solo muestra conteos reales devueltos por PostgreSQL; nunca inventa stock ni actividad. SIN CONFIGURAR y mobileOpen se mantienen como estados explícitos de la interfaz responsive. */
 import {useCallback,useEffect,useMemo,useState} from 'react';
 import {Activity,ArrowDownToLine,ArrowLeftRight,BarChart3,Boxes,ClipboardCheck,Factory,LayoutDashboard,LogOut,Menu,PackageCheck,ScanBarcode,Search,ShieldCheck,Truck,Users,Warehouse,X,Plus,RefreshCw,Download} from 'lucide-react';
-type Row=Record<string,any>;
+// eslint-disable-next-line @typescript-eslint/no-explicit-any\ntype Row=Record<string,any>;
 const modules=[
 {id:'dashboard',label:'Panel general',icon:LayoutDashboard,group:'OPERACIÓN'},
 {id:'inventory',label:'Maestro de inventario',icon:Boxes,group:'OPERACIÓN'},
@@ -35,7 +35,7 @@ export default function Home(){
  useEffect(()=>{fetch('/api/auth/session',{cache:'no-store'}).then(async r=>{const d=await r.json();if(r.ok)setProfile(d.profile);else window.location.assign('/login');}).catch(()=>window.location.assign('/login'));},[]);
  useEffect(()=>{load(active);},[active,load]);
  const filtered=useMemo(()=>modules.filter(m=>m.label.toLowerCase().includes(search.toLowerCase())),[search]);
- const current=modules.find(m=>m.id===active)||modules[0],Icon=current.icon;
+ const current=modules.find(m=>m.id===active)||modules[0];
  const submit=async(e:React.FormEvent)=>{e.preventDefault();setSaving(true);setError('');try{const body={...values};if(active==='receipts')body.lines=[{product_id:body.product_id,location_id:body.location_id,lot:body.lot,quantity:Number(body.quantity),net_kg:Number(body.net_kg||0),gross_kg:Number(body.gross_kg||0)}];if(active==='orders'){body.lines=[{product_id:body.product_id,lot:body.lot||null,quantity:Number(body.quantity)}];body.idempotency_key=crypto.randomUUID();}if(active==='movements'){body.quantity=Number(body.quantity);body.idempotency_key=crypto.randomUUID();}if(active==='logistic_units'&&!body.sscc)body.sscc='INT-PALLET-'+Date.now();const r=await fetch('/api/wms/'+active,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});const d=await r.json();if(!r.ok||d.ok===false)throw Error(d.error||'No se pudo guardar');setModal(false);setValues({});await load(active);}catch(e){setError(e instanceof Error?e.message:'No se pudo guardar');}finally{setSaving(false);}};
  const exportCsv=()=>{const rows=data;if(!rows.length)return;const keys=Object.keys(rows[0]);const csv=[keys.join(';'),...rows.map(row=>keys.map(k=>JSON.stringify(typeof row[k]==='object'?JSON.stringify(row[k]):row[k]??'')).join(';'))].join('\n');const url=URL.createObjectURL(new Blob(['\\ufeff'+csv],{type:'text/csv;charset=utf-8'}));const a=document.createElement('a');a.href=url;a.download='wms-'+active+'.csv';a.click();URL.revokeObjectURL(url);};
  const logout=async()=>{await fetch('/api/auth/logout',{method:'POST'});window.location.assign('/login');};
