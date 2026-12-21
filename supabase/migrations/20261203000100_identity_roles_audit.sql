@@ -175,10 +175,7 @@ create policy roles_read_authenticated on public.app_roles for select to authent
 
 drop policy if exists assignments_read_self_or_admin on public.user_warehouse_roles;
 create policy assignments_read_self_or_admin on public.user_warehouse_roles for select to authenticated
-using (user_id = auth.uid() or exists (
-  select 1 from public.user_warehouse_roles a
-  where a.user_id = auth.uid() and a.role_code = 'ADMIN' and a.revoked_at is null
-));
+using (user_id = auth.uid() or public.is_wms_admin());
 
 drop policy if exists operations_read_assigned on public.operations;
 create policy operations_read_assigned on public.operations for select to authenticated
@@ -193,10 +190,7 @@ using (
 
 drop policy if exists audit_read_self_or_admin on public.audit_events;
 create policy audit_read_self_or_admin on public.audit_events for select to authenticated
-using (actor_user_id = auth.uid() or exists (
-  select 1 from public.user_warehouse_roles a
-  where a.user_id = auth.uid() and a.role_code = 'ADMIN' and a.revoked_at is null
-));
+using (actor_user_id = auth.uid() or public.is_wms_admin());
 
 -- No direct writes are granted to authenticated users. Writes must go through
 -- reviewed transactional RPCs that derive actor identity from auth.uid().
