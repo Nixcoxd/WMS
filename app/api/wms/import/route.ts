@@ -68,9 +68,7 @@ export async function POST(req:NextRequest){
   const service=process.env.SUPABASE_SERVICE_ROLE_KEY;if(!service)throw new Error('Falta configurar la clave administrativa del WMS.');
   const adminHeaders={apikey:service,Authorization:`Bearer ${service}`,'Content-Type':'application/json'};
   
-  const existingKeys=new Set(existing.map(v=>[v.product_id,v.warehouse_id,v.location_id,v.lot,v.logistic_unit_id||''].join('|')));
-  const duplicate=prepared.find((x)=>existingKeys.has([x.product_id,warehouse.id,x.location_id,clean(x.lot),x.sscc?'PENDING':''].join('|')));
-  if(duplicate)return NextResponse.json({error:'La carga fue detenida porque ya existe stock para una combinación de artículo/lote/ubicación. No se sumó ni sobrescribió inventario. Revisa el SKU '+clean(duplicate.sku)+'.'},{status:409});
+  // New pallet SSCCs make each receipt a distinct traceable logistic unit.
   const parentMap=new Map<string,string>();const unitMap=new Map<string,string>();const lines:Row[]=[];const postImport:Row[]=[];
   for(let i=0;i<prepared.length;i++){const x=prepared[i];let parentId:string|null=null;
    if(clean(x.parent_sscc)){const parentCode=clean(x.parent_sscc).toUpperCase();if(!parentMap.has(parentCode)){const id=await rpc(c.url,c.headers,'wms_create_logistic_unit',{code:parentCode,scheme:'INTERNAL'});parentMap.set(parentCode,String(id));}parentId=parentMap.get(parentCode)!;}
