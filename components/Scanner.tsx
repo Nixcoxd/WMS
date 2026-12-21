@@ -1,6 +1,6 @@
 'use client';
 import {useCallback,useEffect,useMemo,useRef,useState} from 'react';
-import {ScanBarcode,Search,RefreshCw,MapPin,Package,AlertTriangle,CheckCircle2} from 'lucide-react';
+import {ScanBarcode,Search,RefreshCw,Package,AlertTriangle,CheckCircle2} from 'lucide-react';
 type Row=Record<string,unknown>;
 const s=(v:unknown)=>String(v??'');
 const one=(v:unknown):Row=>Array.isArray(v)?(v[0] as Row||{}):(v as Row||{});
