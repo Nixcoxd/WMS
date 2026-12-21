@@ -1,5 +1,6 @@
 'use client';
 import { useMemo, useState } from 'react';
+import { AuthDialog } from '@/components/AuthDialog';
 import { Activity, ArrowDownToLine, ArrowLeftRight, BarChart3, Boxes, ClipboardCheck, ClipboardList, Factory, LayoutDashboard, LogIn, Menu, PackageCheck, PackageSearch, ScanBarcode, Search, Settings, ShieldCheck, Truck, Users, Warehouse, X } from 'lucide-react';
 
 const modules = [
@@ -19,6 +20,7 @@ export default function Home() {
   const [active, setActive] = useState('dashboard');
   const [mobileOpen, setMobileOpen] = useState(false);
   const [query, setQuery] = useState('');
+  const [authOpen, setAuthOpen] = useState(false);
   const current = modules.find(m => m.id === active) ?? modules[0];
   const filtered = useMemo(() => modules.filter(m => m.label.toLowerCase().includes(query.toLowerCase())), [query]);
   const Icon = current.icon;
@@ -32,7 +34,7 @@ export default function Home() {
     </aside>
     {mobileOpen && <button className="scrim" onClick={() => setMobileOpen(false)} aria-label="Cerrar menú"/>}
     <section className="main-area">
-      <header className="topbar"><button className="menu-button" onClick={() => setMobileOpen(true)} aria-label="Abrir menú"><Menu/></button><div className="breadcrumb">RANCHILLO <span>/</span> {current.label.toUpperCase()}</div><div className="top-actions"><span className="env-tag"><i/> REBUILD</span><button className="icon-button" aria-label="Configuración"><Settings size={18}/></button><button className="login-button" onClick={() => setActive('users')}><LogIn size={16}/> Acceso</button></div></header>
+      <header className="topbar"><button className="menu-button" onClick={() => setMobileOpen(true)} aria-label="Abrir menú"><Menu/></button><div className="breadcrumb">RANCHILLO <span>/</span> {current.label.toUpperCase()}</div><div className="top-actions"><span className="env-tag"><i/> REBUILD</span><button className="icon-button" aria-label="Configuración"><Settings size={18}/></button><button className="login-button" onClick={() => setAuthOpen(true)}><LogIn size={16}/> Acceso</button></div></header>
       <div className="content">
         <div className="page-heading"><div><div className="eyebrow">SISTEMA DE OPERACIONES LOGÍSTICAS</div><h1>{active === 'dashboard' ? 'Centro de operaciones' : current.label}</h1><p>Control operacional, inventario y trazabilidad en un solo lugar.</p></div><div className="date-pill"><Activity size={15}/> Plataforma en reconstrucción</div></div>
         {active === 'dashboard' ? <>
@@ -45,5 +47,6 @@ export default function Home() {
         <footer>WMS RANCHILLO <span>·</span> SISTEMA DE GESTIÓN DE ALMACENES</footer>
       </div>
     </section>
+    {authOpen && <AuthDialog onClose={() => setAuthOpen(false)} />}
   </main>;
 }
