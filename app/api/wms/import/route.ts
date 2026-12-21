@@ -53,7 +53,7 @@ export async function POST(req:NextRequest){
   if(!warehouse)return NextResponse.json({error:'El almacén indicado no existe o está inactivo.'},{status:400});
   const locRes=await fetch(new URL('/rest/v1/wms_locations?select=id,code,warehouse_id&warehouse_id=eq.'+encodeURIComponent(String(warehouse.id))+'&active=eq.true',c.url),{headers:c.headers,cache:'no-store'});
   const locations=await locRes.json() as Row[];
-  const productRes=await fetch(new URL('/rest/v1/wms_products?select=id,sku,description,net_kg_per_unit,gross_kg_per_unit,units_per_package,package_code',c.url),{headers:c.headers,cache:'no-store'});
+  const productRes=await fetch(new URL('/rest/v1/wms_products?select=id,sku,description,net_kg_per_unit,gross_kg_per_unit,units_per_package,package_code,info1,info2',c.url),{headers:c.headers,cache:'no-store'});
   if(!productRes.ok)throw new Error('No se pudo consultar el catálogo de artículos');
   const products=await productRes.json() as Row[];const productMap=new Map(products.map(p=>[clean(p.sku),p]));
   const seen=new Set<string>();const prepared:Row[]=[];
@@ -61,7 +61,7 @@ export async function POST(req:NextRequest){
    if(clean(x.location)==='0-0-0'&&!location){const created=await rpc(c.url,c.headers,'wms_create_location',{w:warehouse.id,c:'0-0-0'});location={id:created,code:'0-0-0',warehouse_id:warehouse.id};locations.push(location);}
    if(!location){errors.push(`Fila ${i+1}: ubicación ${clean(x.location)} no existe en ${clean(warehouse.name)}. Créala primero en Maestros y ubicaciones.`);continue;}}
    let product=productMap.get(clean(x.sku));
-   if(!product){const id=await rpc(c.url,c.headers,'wms_create_product',{s:clean(x.sku),d:clean(x.description),n:x.net_kg_per_unit??null,g:x.gross_kg_per_unit??null,u:x.units_per_package??null,c:x.package_code??null});product={id,sku:clean(x.sku),description:clean(x.description)};productMap.set(clean(x.sku),product);}
+   if(!product){const id=await rpc(c.url,c.headers,'wms_create_product',{s:clean(x.sku),d:clean(x.description),n:x.net_kg_per_unit??null,g:x.gross_kg_per_unit??null,u:x.units_per_package??null,c:x.package_code??null});product={id,sku:clean(x.sku),description:clean(x.description),info1:null,info2:null};productMap.set(clean(x.sku),product);}
    const explicitSscc=clean(x.sscc).toUpperCase();const key=[product.id,warehouse.id,location.id,clean(x.lot),explicitSscc].join('|');
    if(explicitSscc&&seen.has(key)){errors.push(`Fila ${i+1}: combinación SKU/lote/ubicación/SSCC repetida en el Excel.`);continue;}if(explicitSscc)seen.add(key);
    prepared.push({...x,product_id:product.id,location_id:location?.id??null,catalog_only:Number(x.quantity)===0});
@@ -69,6 +69,9 @@ export async function POST(req:NextRequest){
   if(errors.length)return NextResponse.json({error:'No se inició la importación. Corrige las filas indicadas.',details:errors.slice(0,100),totalErrors:errors.length},{status:400});
   const service=process.env.SUPABASE_SERVICE_ROLE_KEY;if(!service)throw new Error('Falta configurar la clave administrativa del WMS.');
   const adminHeaders={apikey:service,Authorization:`Bearer ${service}`,'Content-Type':'application/json'};
+  // Keep the source template's product-level attributes even for zero-stock catalog rows.
+  const productMetadataDone=new Set<string>();
+  for(const x of prepared){const pid=String(x.product_id);if(productMetadataDone.has(pid))continue;productMetadataDone.add(pid);const current=productMap.get(clean(x.sku))||{};const p1=JSON.stringify({legacy_info1:current.info1??'',source_info1:x.info1??'',family:x.family??'',unit:x.unit??'',zone:x.zone??'',state:x.state??'',supplier:x.supplier??'',supervisor:x.supervisor??'',authorized_destination:x.authorized_destination??'',source:'ranchillo_excel'});const p2=JSON.stringify({legacy_info2:current.info2??'',source_info2:x.info2??''});const patch=await fetch(new URL('/rest/v1/wms_products?id=eq.'+encodeURIComponent(pid),c.url),{method:'PATCH',headers:{...adminHeaders,Prefer:'return=minimal'},body:JSON.stringify({info1:p1,info2:p2}),cache:'no-store'});if(!patch.ok)throw new Error('No se pudieron conservar los datos maestros del SKU '+clean(x.sku));}
   
   // New pallet SSCCs make each receipt a distinct traceable logistic unit.
   const parentMap=new Map<string,string>();const unitMap=new Map<string,string>();const lines:Row[]=[];const postImport:Row[]=[];
@@ -80,11 +83,11 @@ export async function POST(req:NextRequest){
    postImport.push({product_id:x.product_id,location_id:x.location_id,logistic_unit_id:lu,lot:clean(x.lot),reserved_units:Number(x.reserved||0),received_on:x.received_on||null,info1:JSON.stringify({source_info1:x.info1??'',family:x.family??'',unit:x.unit??'',zone:x.zone??'',state:x.state??'',supplier:x.supplier??'',supervisor:x.supervisor??'',authorized_destination:x.authorized_destination??'',committed:Number(x.committed||0),reserve_stock:Number(x.reserve_stock||0)}),info2:JSON.stringify({source_info2:x.info2??'',source:'ranchillo_excel'}),package_count:Number(x.package_count||0),package_code:clean(x.package_code)||null});
   }
   const receipt='IMP-'+new Date().toISOString().replace(/[-:.TZ]/g,'').slice(0,14)+'-'+Math.random().toString(36).slice(2,6).toUpperCase();
-  const receiptId=await rpc(c.url,c.headers,'wms_receive_goods',{r:receipt,w:warehouse.id,lines,ref:'Importación masiva Excel'});
+  const receiptId=lines.length?await rpc(c.url,c.headers,'wms_receive_goods',{r:receipt,w:warehouse.id,lines,ref:'Importación masiva Excel'}):null;
   for(const meta of postImport){const q=new URLSearchParams({product_id:'eq.'+meta.product_id,warehouse_id:'eq.'+warehouse.id,location_id:'eq.'+meta.location_id,logistic_unit_id:'eq.'+meta.logistic_unit_id,lot:'eq.'+meta.lot});
    const patch=await fetch(new URL('/rest/v1/wms_inventory?'+q.toString(),c.url),{method:'PATCH',headers:{...adminHeaders,Prefer:'return=minimal'},body:JSON.stringify({reserved_units:meta.reserved_units,...(meta.received_on?{received_on:meta.received_on}:{}),info1:meta.info1,info2:meta.info2,package_count:meta.package_count,package_code:meta.package_code}),cache:'no-store'});
    if(!patch.ok)throw new Error('El stock se recibió, pero falló la actualización de datos complementarios. Revisa el inventario antes de repetir la importación.');
   }
-  return NextResponse.json({ok:true,receipt_no:receipt,receipt_id:receiptId,warehouse:warehouse.name,imported:lines.length,catalog_only:prepared.filter(x=>x.catalog_only).length,blocked_units:prepared.reduce((sum,x)=>sum+Number(x.committed||0)+Number(x.reserve_stock||0),0)},{status:201});
+  return NextResponse.json({ok:true,receipt_no:lines.length?receipt:null,receipt_id:receiptId,warehouse:warehouse.name,imported:lines.length,catalog_only:prepared.filter(x=>x.catalog_only).length,blocked_units:prepared.reduce((sum,x)=>sum+Number(x.committed||0)+Number(x.reserve_stock||0),0)},{status:201});
  }catch(e){return NextResponse.json({error:e instanceof Error?e.message:'Error interno al importar'},{status:400})}
 }
