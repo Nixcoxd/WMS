@@ -26,17 +26,17 @@ export async function POST(request: NextRequest) {
     const data = await auth.json() as { access_token?: string; refresh_token?: string; expires_in?: number; user?: { id?: string } };
     if (!data.access_token || !data.refresh_token || !data.user?.id) return NextResponse.json({ error: 'No se pudo validar la sesión.' }, { status: 401 });
 
-    const profileResponse = await fetch(new URL(`/rest/v1/wms_profiles?select=username,display_name,role,active&id=eq.${encodeURIComponent(data.user.id)}`, url), {
+    const profileResponse = await fetch(new URL(`/rest/v1/wms_profiles?select=username,display_name,role,active,permissions&id=eq.${encodeURIComponent(data.user.id)}`, url), {
       headers: { apikey: key, Authorization: `Bearer ${data.access_token}` }, cache: 'no-store'
     });
-    const profiles = profileResponse.ok ? await profileResponse.json() as Array<{ username: string; display_name: string; role: string; active: boolean }> : [];
+    const profiles = profileResponse.ok ? await profileResponse.json() as Array<{ username: string; display_name: string; role: string; active: boolean; permissions: Record<string,boolean> }> : [];
     const profile = profiles[0];
     if (!profile?.active || profile.username !== username) {
       await fetch(new URL('/auth/v1/logout', url), { method: 'POST', headers: { apikey: key, Authorization: `Bearer ${data.access_token}` } }).catch(() => undefined);
       return NextResponse.json({ error: 'Cuenta WMS no activada. Contacta al administrador.' }, { status: 403 });
     }
 
-    const response = NextResponse.json({ ok: true, profile: { username: profile.username, displayName: profile.display_name, role: profile.role } });
+    const response = NextResponse.json({ ok: true, profile: { username: profile.username, displayName: profile.display_name, role: profile.role, permissions: profile.permissions } });
     const secure = process.env.NODE_ENV === 'production';
     response.cookies.set('wms_access_token', data.access_token, { httpOnly: true, secure, sameSite: 'lax', path: '/', maxAge: Math.min(data.expires_in ?? 3600, 3600) });
     response.cookies.set('wms_refresh_token', data.refresh_token, { httpOnly: true, secure, sameSite: 'lax', path: '/', maxAge: 60 * 60 * 24 * 30 });
