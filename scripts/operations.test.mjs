@@ -21,3 +21,7 @@ test('transfer locks source stock and prevents consuming reserved units', () => 
 test('receipt validates warehouse, item, lot, handling unit and location', () => {
   for (const token of ['RECEIPT_NOT_OPEN','ITEM_NOT_FOUND','LOT_ITEM_MISMATCH','LOCATION_NOT_FOUND','HANDLING_UNIT_NOT_AVAILABLE']) assert.match(sql, new RegExp(token));
 });
+
+test('duplicate concurrent requests are serialized by transaction advisory locks', () => {
+  assert.equal((sql.match(/pg_advisory_xact_lock\(hashtextextended\(p_idempotency_key, 0\)\)/g) || []).length, 2);
+});
