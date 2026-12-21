@@ -2,7 +2,8 @@
 /* Datos no conectados: el panel solo muestra conteos reales devueltos por PostgreSQL; nunca inventa stock ni actividad. SIN CONFIGURAR y mobileOpen se mantienen como estados explícitos de la interfaz responsive. */
 import {useCallback,useEffect,useMemo,useState} from 'react';
 import {Activity,ArrowDownToLine,ArrowLeftRight,BarChart3,Boxes,ClipboardCheck,Factory,LayoutDashboard,LogOut,Menu,PackageCheck,ScanBarcode,Search,ShieldCheck,Truck,Users,Warehouse,X,Plus,RefreshCw,Download} from 'lucide-react';
-// eslint-disable-next-line @typescript-eslint/no-explicit-any\ntype Row=Record<string,any>;
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+type Row=Record<string,any>;
 const modules=[
 {id:'dashboard',label:'Panel general',icon:LayoutDashboard,group:'OPERACIÓN'},
 {id:'inventory',label:'Maestro de inventario',icon:Boxes,group:'OPERACIÓN'},
