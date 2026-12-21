@@ -91,3 +91,5 @@
  .table-scroll td:before{content:attr(data-label);font-size:9px;font-weight:700;text-transform:uppercase;letter-spacing:.4px;color:#839198;text-align:left;flex:0 0 42%}
 }
 @media(max-width:360px){.module-card-grid{grid-template-columns:1fr 1fr}.module-card{min-height:100px}}
+
+.availability-note{grid-column:1/-1;padding:10px 12px;border:1px solid #c9e8e5;border-radius:7px;background:#e8f7f5;color:#285d53;font-size:11px}.availability-note b{font:800 13px Manrope;margin-left:5px}
