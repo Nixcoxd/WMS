@@ -131,6 +131,26 @@ as $$
   );
 $$;
 
+-- Avoid recursive RLS evaluation when a policy needs to test ADMIN membership.
+-- The function is narrowly scoped to auth.uid() and is executable only by authenticated.
+create or replace function public.is_wms_admin()
+returns boolean
+language sql stable security definer
+set search_path = pg_catalog, public
+as $
+  select exists (
+    select 1
+    from public.user_warehouse_roles uwr
+    join public.profiles p on p.id = uwr.user_id and p.is_active
+    where uwr.user_id = auth.uid()
+      and uwr.role_code = 'ADMIN'
+      and uwr.revoked_at is null
+  );
+$;
+
+revoke all on function public.is_wms_admin() from public;
+grant execute on function public.is_wms_admin() to authenticated;
+
 alter table public.profiles enable row level security;
 alter table public.warehouses enable row level security;
 alter table public.app_roles enable row level security;
@@ -141,10 +161,7 @@ alter table public.audit_events enable row level security;
 
 drop policy if exists profiles_read_self_or_admin on public.profiles;
 create policy profiles_read_self_or_admin on public.profiles for select to authenticated
-using (id = auth.uid() or exists (
-  select 1 from public.user_warehouse_roles a
-  where a.user_id = auth.uid() and a.role_code = 'ADMIN' and a.revoked_at is null
-));
+using (id = auth.uid() or public.is_wms_admin());
 
 drop policy if exists warehouses_read_assigned on public.warehouses;
 create policy warehouses_read_assigned on public.warehouses for select to authenticated
