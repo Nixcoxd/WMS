@@ -3,7 +3,7 @@ export async function middleware(req:NextRequest){
  const path=req.nextUrl.pathname;
  if(path.startsWith('/api/auth/')||path==='/bootstrap'||path==='/api/health'||path.startsWith('/_next/')||path==='/favicon.ico')return NextResponse.next();
  const token=req.cookies.get('wms_access_token')?.value;
- if(!token)return path==='/login'?NextResponse.next():NextResponse.redirect(new URL('/login',req.url));
+ if(!token)return (path==='/login'||path==='/setup')?NextResponse.next():NextResponse.redirect(new URL('/login',req.url));
  const url=process.env.NEXT_PUBLIC_SUPABASE_URL,key=process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
  if(!url||!key)return NextResponse.redirect(new URL('/login?reason=configuration',req.url));
  try{
