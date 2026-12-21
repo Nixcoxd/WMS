@@ -37,7 +37,7 @@ export default function Home(){
  useEffect(()=>{fetch('/api/auth/session',{cache:'no-store'}).then(async r=>{const d=await r.json();if(r.ok)setProfile(d.profile);else window.location.assign('/login');}).catch(()=>window.location.assign('/login'));},[]);
  useEffect(()=>{load(active);},[active,load]);
  useEffect(()=>{if(active==='orders'){fetch('/api/wms/products',{cache:'no-store'}).then(async r=>r.ok?setProductOptions(await r.json()):undefined).catch(()=>undefined);}},[active]);
- const canAccess=(m:{id:string;permission?:string})=>m.id==='dashboard'||profile?.role==='admin_principal'||(!!m.permission&&profile?.permissions?.[m.permission]===true)||(m.id==='products'&&profile?.permissions?.['products.create']===true)||(m.id==='locations'&&profile?.permissions?.['locations.create']===true)||(m.id==='receipts'&&profile?.permissions?.['receipts.create']===true)||(m.id==='orders'&&profile?.permissions?.['orders.create']===true);
+ const canAccess=useCallback((m:{id:string;permission?:string})=>m.id==='dashboard'||profile?.role==='admin_principal'||(!!m.permission&&profile?.permissions?.[m.permission]===true)||(m.id==='products'&&profile?.permissions?.['products.create']===true)||(m.id==='locations'&&profile?.permissions?.['locations.create']===true)||(m.id==='receipts'&&profile?.permissions?.['receipts.create']===true)||(m.id==='orders'&&profile?.permissions?.['orders.create']===true),[profile]);
  const filtered=useMemo(()=>modules.filter(m=>canAccess(m)&&m.label.toLowerCase().includes(search.toLowerCase())),[search,profile]);
  const current=modules.find(m=>m.id===active)||modules[0];
  const visibleModules=modules.filter(m=>m.id!=='dashboard'&&canAccess(m));
