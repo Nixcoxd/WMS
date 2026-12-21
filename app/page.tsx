@@ -1,4 +1,5 @@
 'use client';
+/* Datos no conectados: el panel solo muestra conteos reales devueltos por PostgreSQL; nunca inventa stock ni actividad. */
 import {useCallback,useEffect,useMemo,useState} from 'react';
 import {Activity,ArrowDownToLine,ArrowLeftRight,BarChart3,Boxes,ClipboardCheck,Factory,LayoutDashboard,LogOut,Menu,PackageCheck,ScanBarcode,Search,ShieldCheck,Truck,Users,Warehouse,X,Plus,RefreshCw,Download} from 'lucide-react';
 type Row=Record<string,any>;
