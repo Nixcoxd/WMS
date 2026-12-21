@@ -92,28 +92,28 @@ create policy wms_cycle_count_lines_member_read on public.wms_cycle_count_lines 
 create or replace function public.wms_reserve_stock(
   p_warehouse_id uuid, p_stock_id uuid, p_quantity numeric, p_order_line_id uuid, p_idempotency_key text
 ) returns uuid language plpgsql security definer set search_path = pg_catalog, public, private as $$
-declare v_user uuid := auth.uid(); v_stock public.wms_stock%rowtype; v_id uuid; v_available numeric(18,3);
+declare v_user uuid := auth.uid(); v_stock public.wms_stock%rowtype; v_reservation_id uuid; v_movement_id uuid; v_available numeric(18,3);
 begin
   if v_user is null then raise exception 'AUTH_REQUIRED'; end if;
   if p_quantity is null or p_quantity <= 0 then raise exception 'QUANTITY_MUST_BE_POSITIVE'; end if;
   if p_idempotency_key is null or length(trim(p_idempotency_key)) < 12 then raise exception 'IDEMPOTENCY_KEY_REQUIRED'; end if;
   if not private.wms_has_access(p_warehouse_id,array['ADMIN','SUPERVISOR','OPERATOR']) then raise exception 'WAREHOUSE_ACCESS_DENIED'; end if;
   perform pg_advisory_xact_lock(hashtextextended(p_idempotency_key,0));
-  select id into v_id from public.wms_movements where idempotency_key = p_idempotency_key;
-  if v_id is not null then return v_id; end if;
+  select id into v_movement_id from public.wms_movements where idempotency_key = p_idempotency_key;
+  if v_movement_id is not null then return v_movement_id; end if;
   select * into v_stock from public.wms_stock where id=p_stock_id and warehouse_id=p_warehouse_id for update;
   if not found then raise exception 'STOCK_NOT_FOUND'; end if;
   v_available := v_stock.quantity-v_stock.reserved_quantity;
   if p_quantity > v_available then raise exception 'INSUFFICIENT_AVAILABLE_STOCK'; end if;
   if p_order_line_id is not null and not exists(select 1 from public.wms_order_lines ol join public.wms_orders o on o.id=ol.order_id where ol.id=p_order_line_id and o.warehouse_id=p_warehouse_id and o.status in ('RELEASED','ALLOCATED')) then raise exception 'ORDER_LINE_NOT_OPEN'; end if;
-  insert into public.wms_reservations(warehouse_id,stock_id,order_line_id,quantity,created_by) values(p_warehouse_id,p_stock_id,p_order_line_id,p_quantity,v_user) returning id into v_id;
+  insert into public.wms_reservations(warehouse_id,stock_id,order_line_id,quantity,created_by) values(p_warehouse_id,p_stock_id,p_order_line_id,p_quantity,v_user) returning id into v_reservation_id;
   update public.wms_stock set reserved_quantity=reserved_quantity+p_quantity,updated_at=now() where id=p_stock_id;
   insert into public.wms_movements(warehouse_id,movement_type,reference,idempotency_key,payload,created_by)
-  values(p_warehouse_id,'RESERVATION',coalesce(p_order_line_id::text,'MANUAL'),p_idempotency_key,jsonb_build_object('reservation_id',v_id,'stock_id',p_stock_id,'quantity',p_quantity),v_user)
-  returning id into v_id;
+  values(p_warehouse_id,'RESERVATION',coalesce(p_order_line_id::text,'MANUAL'),p_idempotency_key,jsonb_build_object('reservation_id',v_reservation_id,'stock_id',p_stock_id,'quantity',p_quantity),v_user)
+  returning id into v_movement_id;
   insert into public.wms_audit_log(actor_id,warehouse_id,entity_table,entity_id,action,after_data)
-  values(v_user,p_warehouse_id,'wms_reservations',v_id::text,'RESERVE',jsonb_build_object('stock_id',p_stock_id,'quantity',p_quantity));
-  return v_id;
+  values(v_user,p_warehouse_id,'wms_reservations',v_reservation_id::text,'RESERVE',jsonb_build_object('stock_id',p_stock_id,'quantity',p_quantity,'movement_id',v_movement_id));
+  return v_reservation_id;
 end $$;
 
 create or replace function public.wms_dispatch_reservation(
