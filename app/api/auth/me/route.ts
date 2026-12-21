@@ -9,7 +9,7 @@ export async function GET() {
   const key = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
   if (!url || !key || (!access && !refresh)) return NextResponse.json({ authenticated: false }, { status: 401 });
   const secure = process.env.NODE_ENV === 'production';
-  let response = access ? await fetch(new URL('/auth/v1/user', url), { headers: { apikey: key, Authorization: `Bearer ${access}` }, cache: 'no-store' }) : null;
+  const response = access ? await fetch(new URL('/auth/v1/user', url), { headers: { apikey: key, Authorization: `Bearer ${access}` }, cache: 'no-store' }) : null;
   let user = response?.ok ? await response.json() : null;
   let refreshData: Record<string, unknown> | null = null;
   if (!user && refresh) {
