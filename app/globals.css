@@ -125,3 +125,82 @@
 .import-confirm{justify-content:center;min-height:43px;font-size:12px}
 .import-confirm:disabled{opacity:.45;cursor:not-allowed}
 @media(max-width:700px){.import-intro{flex-wrap:wrap;padding:15px}.import-intro .secondary-button{width:100%;justify-content:center}.import-summary{flex-wrap:wrap}.import-summary>span{flex-basis:50%}.file-drop{min-height:145px}}
+
+/* 3D warehouse visualizer */
+.warehouse3d{display:grid;gap:16px;margin-top:22px}
+.warehouse3d-head{display:flex;align-items:center;gap:14px;padding:18px;background:#fff;border:1px solid var(--line);border-radius:11px}
+.warehouse3d-icon,.labels-icon{width:44px;height:44px;display:grid;place-items:center;flex-shrink:0;border-radius:11px;background:#e8f7f5;color:#168c87}
+.warehouse3d-head>div:nth-child(2){flex:1}
+.warehouse3d-head h2,.labels-heading h2{font:800 18px Manrope;color:#26384b;margin:5px 0}
+.warehouse3d-head p,.labels-heading p{font-size:11px;color:#71838a;margin:0;line-height:1.5}
+.warehouse3d-controls{display:flex;align-items:end;gap:12px;flex-wrap:wrap;padding:14px;background:#fff;border:1px solid var(--line);border-radius:9px}
+.warehouse3d-controls label{display:grid;gap:6px;min-width:200px;font-size:10px;font-weight:700;color:#52666b}
+.warehouse3d-controls select{border:1px solid #cddfdd;border-radius:7px;background:white;padding:9px 11px;font:12px 'DM Sans';color:#34465b}
+.warehouse3d-stat{display:grid;gap:2px;min-width:82px;padding:5px 12px;border-left:1px solid var(--line)}
+.warehouse3d-stat b{font:800 18px Manrope;color:#26384b}
+.warehouse3d-stat span{font-size:9px;color:#839198}
+.warehouse3d-legend{display:flex;gap:18px;flex-wrap:wrap;font-size:10px;color:#71838a}
+.warehouse3d-legend span{display:flex;align-items:center;gap:7px}
+.warehouse3d-legend i{width:10px;height:10px;border-radius:3px;background:#eef3f2;border:1px solid #cddbd8}
+.warehouse3d-legend .legend-full{background:#168c87;border-color:#168c87}
+.warehouse3d-legend .legend-partial{background:#e9b85e;border-color:#d59b39}
+.warehouse3d-scene{overflow:auto;min-height:330px;padding:35px 25px 45px;border:1px solid #d8e4e1;border-radius:12px;background:linear-gradient(180deg,#f8fbfa,#eaf1ef)}
+.warehouse3d-floor{min-width:650px;min-height:270px;padding:20px;background:repeating-linear-gradient(0deg,transparent 0 47px,#dce7e4 48px 49px),repeating-linear-gradient(90deg,transparent 0 47px,#dce7e4 48px 49px);border:1px solid #d4e1dd;border-radius:10px;transform:perspective(1100px) rotateX(42deg) rotateZ(-9deg);transform-origin:center center;box-shadow:0 24px 30px #173c3518}
+.warehouse3d-racks{display:flex;align-items:flex-start;gap:34px;flex-wrap:wrap;transform-style:preserve-3d}
+.warehouse3d-aisle{min-width:180px;padding:10px;background:#dce6e3;border:1px solid #aebfba;border-radius:7px;box-shadow:0 7px 0 #aebdb8,0 14px 0 #91a59f}
+.warehouse3d-aisle-title{font:800 10px Manrope;letter-spacing:1px;color:#52666b;text-align:center;padding:4px 4px 9px}
+.warehouse3d-bays{display:flex;gap:8px}
+.warehouse3d-bay{display:flex;flex-direction:column;gap:5px;min-width:70px;padding:5px;background:#b6c5c0;border-left:4px solid #718b84;border-right:4px solid #718b84}
+.warehouse3d-bay-top{font-size:8px;font-weight:800;color:#536a64;text-align:center}
+.warehouse3d-slot{display:grid;gap:2px;min-height:42px;padding:5px 4px;border:1px solid #cbd8d4;border-radius:3px;background:linear-gradient(135deg,#fff,#edf4f1);text-align:center;box-shadow:0 2px 0 #a5b7b1}
+.warehouse3d-slot b{font:800 8px Manrope;color:#4d6460}
+.warehouse3d-slot span{font-size:8px;color:#839198}
+.warehouse3d-slot small{font-size:7px;color:#839198}
+.warehouse3d-slot.occupied{background:linear-gradient(135deg,#b5e6dc,#76c8b6);border-color:#399d8c;box-shadow:0 2px 0 #328879}
+.warehouse3d-slot.occupied b,.warehouse3d-slot.occupied span,.warehouse3d-slot.occupied small{color:#135d55}
+.warehouse3d-foot{display:flex;align-items:center;gap:8px;color:#839198;font-size:10px}
+.warehouse3d-empty,.labels-empty{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;min-height:210px;padding:25px;background:#fff;border:1px dashed #cbdad6;border-radius:10px;color:#168c87;text-align:center}
+.warehouse3d-empty b,.labels-empty b{font:700 14px Manrope;color:#26384b}
+.warehouse3d-empty p,.labels-empty p{max-width:500px;margin:0;color:#71838a;font-size:11px;line-height:1.6}
+/* Barcode label module */
+.labels-module{display:grid;gap:16px;margin-top:22px}
+.labels-toolbar{display:flex;align-items:center;justify-content:space-between;gap:15px;padding:18px;background:#fff;border:1px solid var(--line);border-radius:11px}
+.labels-heading{display:flex;align-items:center;gap:13px;min-width:0}
+.labels-heading>div:nth-child(2){min-width:0}
+.labels-actions{display:flex;gap:8px;flex-wrap:wrap}
+.labels-counts{display:flex;gap:12px;flex-wrap:wrap}
+.labels-counts span{display:flex;align-items:center;gap:7px;padding:10px 13px;background:#fff;border:1px solid var(--line);border-radius:8px;color:#71838a;font-size:10px}
+.labels-counts svg{color:#168c87}.labels-counts b{font:800 14px Manrope;color:#26384b}
+.labels-print-area{display:grid;gap:13px}
+.labels-section-title{font:800 13px Manrope;color:#26384b;margin:10px 0 0}
+.labels-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:12px}
+.wms-print-label{display:flex;flex-direction:column;gap:7px;min-width:0;padding:12px;background:#fff;border:1px solid #d7e1de;border-radius:6px;color:#152a2a;break-inside:avoid;page-break-inside:avoid}
+.print-label-brand{display:flex;align-items:center;justify-content:space-between;gap:8px;padding-bottom:5px;border-bottom:1px solid #9eaeaa}
+.print-label-brand b{font:900 10px Manrope;letter-spacing:1px}
+.print-label-brand span{font:700 7px 'DM Sans';letter-spacing:.5px;color:#52666b}
+.print-product-name{font:800 12px Manrope;line-height:1.3;min-height:28px}
+.print-label-grid{display:grid;grid-template-columns:1fr 1fr;gap:6px 10px}
+.print-label-grid div{display:grid;gap:2px;min-width:0}
+.print-label-grid small,.print-sscc small{font:700 7px 'DM Sans';letter-spacing:.5px;color:#657875}
+.print-label-grid b{font:700 9px 'DM Sans';overflow-wrap:anywhere;color:#182e2d}
+.print-sscc{display:flex;align-items:center;justify-content:space-between;gap:8px;padding-top:5px;border-top:1px solid #d5dfdc}
+.print-sscc b{font:900 10px Manrope;letter-spacing:.5px}
+.barcode-svg{display:block;max-width:100%;height:auto;max-height:64px;margin:0 auto}
+.location-print-label{align-items:center;min-height:190px}
+.location-print-label .print-label-brand{width:100%}
+.location-print-code{font:900 22px Manrope;letter-spacing:1px;text-align:center;margin-top:5px}
+.location-print-warehouse{font:700 10px 'DM Sans';color:#52666b;text-align:center}
+.location-barcode-text{font:800 9px Manrope;letter-spacing:.7px}
+@media(max-width:700px){.warehouse3d-head,.labels-toolbar{align-items:flex-start;flex-wrap:wrap}.warehouse3d-head .secondary-button{width:100%;justify-content:center}.labels-actions{width:100%}.labels-actions button{flex:1;justify-content:center}.labels-heading{align-items:flex-start}.warehouse3d-controls{align-items:stretch}.warehouse3d-controls label{width:100%}.warehouse3d-stat{flex:1}.warehouse3d-scene{padding:20px 10px}.warehouse3d-floor{transform:perspective(900px) rotateX(35deg) rotateZ(-5deg)}}
+@media print{
+ @page{size:A4;margin:8mm}
+ body *{visibility:hidden!important}
+ .labels-print-area,.labels-print-area *{visibility:visible!important}
+ .labels-print-area{position:absolute!important;left:0!important;top:0!important;width:100%!important;display:block!important}
+ .labels-section-title{display:none!important}
+ .labels-grid{display:grid!important;grid-template-columns:repeat(2,1fr)!important;gap:5mm!important}
+ .wms-print-label{border:1px solid #111!important;border-radius:0!important;padding:4mm!important;min-height:0!important;box-shadow:none!important}
+ .product-print-label{min-height:64mm!important}
+ .location-print-label{min-height:48mm!important}
+ .barcode-svg{max-height:17mm!important}
+}
