@@ -15,7 +15,7 @@ export default function DispatchGuide({guide,onClose}:{guide:Guide|null;onClose:
     <div className="dispatch-guide-meta">
      <div><small>PEDIDO</small><b>{guide.order_no}</b></div><div><small>FECHA DE EMISIÓN</small><b>{date.toLocaleString('es-CL')}</b></div>
      <div><small>CLIENTE</small><b>{guide.customer}</b></div><div><small>ALMACÉN DE ORIGEN</small><b>{[guide.warehouse_code,guide.warehouse_name].filter(Boolean).join(' — ')||'—'}</b></div>
-     <div><small>DESTINO</small><b>{guide.destination}</b></div><div><small>ESTADO DEL PEDIDO</small><b>{guide.status==='cancelled'?'CANCELADO':'PENDIENTE DE PREPARACIÓN'}</b></div>
+     <div><small>DESTINO</small><b>{guide.destination}</b></div><div><small>ESTADO DEL PEDIDO</small><b>{guide.status==='cancelled'?'CANCELADO':guide.status==='dispatched'?'DESPACHADO':'PENDIENTE DE PREPARACIÓN'}</b></div>
     </div>
     <table className="dispatch-guide-table"><thead><tr><th>N.º</th><th>CÓDIGO ARTÍCULO</th><th>DESCRIPCIÓN</th><th>LOTE</th><th className="quantity">CANTIDAD A ENTREGAR</th></tr></thead>
      <tbody>{guide.lines.map((line,i)=><tr key={line.line_no||i}><td>{line.line_no||i+1}</td><td><b>{line.sku}</b></td><td>{line.description}</td><td>{line.lot||'—'}</td><td className="quantity"><b>{number(line.quantity)}</b></td></tr>)}</tbody>
