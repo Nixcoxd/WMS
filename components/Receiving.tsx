@@ -63,7 +63,7 @@ export default function Receiving(){
  },[]);
  useEffect(()=>{void loadBase();},[loadBase]);
 
- const availableLocations=useMemo(()=>locations.filter(l=>l.warehouse_id===warehouseId),[locations,warehouseId]);
+ const availableLocations=useMemo(()=>locations.filter(l=>l.warehouse_id===warehouseId&&l.code!=='A PISO'),[locations,warehouseId]);
  const selectedSupplier=useMemo(()=>suppliers.find(s=>normalizeRut(String(s.rut))===normalizeRut(rut)),[suppliers,rut]);
  const totalExpected=useMemo(()=>lines.reduce((sum,line)=>sum+num(line.expected_quantity),0),[lines]);
  const totalCounted=useMemo(()=>lines.reduce((sum,line)=>sum+line.pallets.reduce((p,pallet)=>p+num(pallet.counted_quantity),0),0),[lines]);
