@@ -144,7 +144,7 @@ export default function Receiving(){
   }
   setSaving(true);
   try{
-   const payload=lines.map(line=>({product_id:line.product_id,expected_quantity:num(line.expected_quantity),net_kg:num(line.net_kg),gross_kg:num(line.gross_kg),manufactured_on:line.manufactured_on||null,expires_on:line.expires_on||null,pallets:line.pallets.map(p=>({expected_quantity:num(p.expected_quantity),counted_quantity:0,location_id:p.location_id,net_kg:num(p.net_kg),gross_kg:num(p.gross_kg)}))}));
+   const payload=lines.map(line=>({product_id:line.product_id,expected_quantity:num(line.expected_quantity),net_kg:num(line.net_kg),gross_kg:num(line.gross_kg),manufactured_on:line.manufactured_on||null,expires_on:line.expires_on||null,pallets:line.pallets.map(p=>({expected_quantity:num(p.expected_quantity),counted_quantity:0,location_id:p.location_id,net_kg:num(line.expected_quantity)>0?num(line.net_kg)*num(p.expected_quantity)/num(line.expected_quantity):0,gross_kg:num(line.expected_quantity)>0?num(line.gross_kg)*num(p.expected_quantity)/num(line.expected_quantity):0}))}));
    const data=await post({action:'save_plan',receipt_id:receipt.id,lines:payload});
    const saved=(data?.items||[]).map((item:Row,index:number)=>({...lines[index],product_id:item.product_id,pallets:(item.pallets||[]).map((p:Row,pIndex:number)=>({...lines[index].pallets[pIndex],id:p.id,sscc:p.sscc,expected_quantity:String(p.expected_quantity),counted_quantity:String(p.counted_quantity),location_id:p.location_id,status:p.status,sscc_verified:p.sscc_verified===true}))}));
    setLines(saved);setStep('verify');setSuccess('Planificación guardada. Se generó un SSCC interno único para cada pallet.');await loadDrafts();
