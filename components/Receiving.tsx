@@ -178,10 +178,9 @@ export default function Receiving(){
 
  return <section className="receiving-module">
   <div className="receiving-header"><div><span className="eyebrow">INGRESO CONTROLADO · TRAZABILIDAD POR LOTE Y SSCC</span><h2>Registrar recepción</h2><p>Orden de ingreso, distribución de pallets y validación de cantidades contra factura o guía.</p></div><button className="secondary-button" onClick={()=>void loadBase()} disabled={busy}><RefreshCw size={14}/> Actualizar</button></div>
-  <div className="receiving-steps">
-   <div className={step==='order'?'receiving-step active':'receiving-step'}><span>01</span><div><b>Orden de ingreso</b><small>Proveedor y documento</small></div></div>
-   <div className={step==='items'?'receiving-step active':'receiving-step'}><span>02</span><div><b>Artículos y pallets</b><small>Cantidades y SSCC</small></div></div>
-   <div className={step==='verify'?'receiving-step active':'receiving-step'}><span>03</span><div><b>Verificación</b><small>Conteo y confirmación</small></div></div>
+  <div className="receiving-steps two-step">
+   <div className={step==='order'?'receiving-step active':'receiving-step'}><span>01</span><div><b>Orden de ingreso</b><small>Proveedor, empresa y documento</small></div></div>
+   <div className={step!=='order'?'receiving-step active':'receiving-step'}><span>02</span><div><b>Artículos, pallets y verificación</b><small>{step==='verify'?'Validar SSCC, contar y confirmar':'Códigos, cantidades y distribución de pallets'}</small></div></div>
   </div>
   {error&&<div className="receiving-alert error"><AlertTriangle size={17}/><span>{error}</span></div>}
   {success&&<div className="receiving-alert success"><CheckCircle2 size={17}/><span>{success}</span></div>}
