@@ -1,7 +1,7 @@
 'use client';
 
 import {useCallback,useEffect,useMemo,useState} from 'react';
-import {AlertTriangle,ArrowLeft,ArrowRight,Check,CheckCircle2,ClipboardList,FileText,Package,Plus,RefreshCw,Save,ShieldCheck,Trash2,Truck,Boxes} from 'lucide-react';
+import {AlertTriangle,ArrowLeft,ArrowRight,Check,CheckCircle2,ClipboardList,FileText,Package,Plus,RefreshCw,Save,ShieldCheck,Trash2,Boxes} from 'lucide-react';
 
 type Row=Record<string,any>;
 type Receipt=Row;
@@ -45,7 +45,6 @@ export default function Receiving(){
  const [warehouseId,setWarehouseId]=useState('');
  const [notes,setNotes]=useState('');
  const [lines,setLines]=useState<Line[]>([]);
- const [detailOpen,setDetailOpen]=useState(false);
 
  const loadBase=useCallback(async()=>{
   setBusy(true);setError('');
