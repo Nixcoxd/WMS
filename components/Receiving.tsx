@@ -209,7 +209,7 @@ export default function Receiving(){
   {receipt&&step==='items'&&<div className="receiving-card">
    <div className="receiving-order-summary"><div><span className="eyebrow">ORDEN DE INGRESO · BORRADOR</span><h3>{receipt.receipt_no}</h3><p>{receipt.supplier_name} · RUT {receipt.supplier_rut} · {receipt.document_type==='FACTURA'?'Factura':'Guía de despacho'} {receipt.document_number}</p></div><div className="receiving-lot"><small>LOTE CORRELATIVO</small><b>{receipt.lot_code}</b><span>{receipt.destination_company==='LO_INFANTE'?'LO INFANTE':'PORVENIR SPA'}</span></div></div>
    <div className="receiving-card-title"><div className="receiving-card-icon"><Package size={19}/></div><div><h3>2. Artículos y distribución de pallets</h3><p>Selecciona el SKU: la descripción se completa automáticamente. La cantidad debe coincidir con el documento.</p></div></div>
-   <div className="receiving-lines">{lines.map(line=>{
+   <div className="receiving-lines">{lines.map((line,index)=>{
     const product=products.find(p=>p.id===line.product_id);
     const palletExpected=line.pallets.reduce((sum,p)=>sum+num(p.expected_quantity),0);
     return <article className="receiving-line-card" key={line.key}>
@@ -236,7 +236,7 @@ export default function Receiving(){
   {receipt&&step==='verify'&&<div className="receiving-card">
    <div className="receiving-order-summary"><div><span className="eyebrow">VERIFICACIÓN DE RECEPCIÓN</span><h3>{receipt.receipt_no}</h3><p>{receipt.supplier_name} · {receipt.document_type==='FACTURA'?'Factura':'Guía'} {receipt.document_number} · Lote {receipt.lot_code}</p></div><div className="receiving-lot"><small>UNIDADES DOCUMENTO</small><b>{money(totalExpected)}</b><span>{totalPallets} pallets con SSCC asignado</span></div></div>
    <div className="receiving-card-title"><div className="receiving-card-icon"><ShieldCheck size={19}/></div><div><h3>3. Verificar cada SSCC y cantidad física</h3><p>Cuenta las cajas de cada pallet. El sistema compara lo recibido con lo declarado en factura.</p></div></div>
-   <div className="receiving-lines">{lines.map((line,index)=>{
+   <div className="receiving-lines">{lines.map(line=>{
     const product=products.find(p=>p.id===line.product_id);
     const counted=line.pallets.reduce((sum,p)=>sum+num(p.counted_quantity),0);
     const over=line.pallets.some(p=>num(p.counted_quantity)>num(p.expected_quantity));
