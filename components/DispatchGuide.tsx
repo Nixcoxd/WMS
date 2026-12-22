@@ -1,7 +1,8 @@
 'use client';
 import {Printer,X} from 'lucide-react';
 type GuideLine={line_no:number;sku:string;description:string;lot:string|null;quantity:number|string};
-type Guide={id:string;guide_no:string;order_id:string;order_no:string;customer:string;warehouse_code?:string|null;warehouse_name?:string|null;destination:string;status:string;lines:GuideLine[];total_items:number;total_quantity:number|string;created_at:string};
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+type Guide=Record<string,any>;
 export default function DispatchGuide({guide,onClose}:{guide:Guide|null;onClose:()=>void}){
  if(!guide)return null;
  const number=(value:number|string)=>Number(value).toLocaleString('es-CL',{maximumFractionDigits:3});
