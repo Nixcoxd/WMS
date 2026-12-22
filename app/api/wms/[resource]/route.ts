@@ -107,6 +107,18 @@ export async function POST(req:NextRequest,ctx:{params:Promise<{resource:string}
    await auditAdmin(c.url,h,c.userId,'user.create',authUser.id,null,{username,display_name:displayName,role,active:true,permissions});
    return NextResponse.json({ok:true,id:authUser.id,username},{status:201});
   }
+  if(resource==='orders'&&['start_picking','save_picking','confirm_dispatch'].includes(body.action)){
+   const requiredPermission=body.action==='start_picking'?'picking.prepare':body.action==='save_picking'?'picking.confirm':'dispatches.confirm';
+   if(!isMainAdmin(c)&&c.profile.permissions?.[requiredPermission]!==true)return NextResponse.json({error:'No tienes permiso para esta etapa del picking o despacho.'},{status:403});
+   const rpc=body.action==='start_picking'
+    ?{fn:'wms_start_order_picking',args:{p_order_id:body.order_id}}
+    :body.action==='save_picking'
+     ?{fn:'wms_save_order_picking',args:{p_order_id:body.order_id,p_lines:body.lines}}
+     :{fn:'wms_confirm_order_dispatch',args:{p_order_id:body.order_id,p_notes:body.notes??null}};
+   const result=await fetch(new URL('/rest/v1/rpc/'+rpc.fn,c.url),{method:'POST',headers:c.headers,body:JSON.stringify(rpc.args),cache:'no-store'});
+   const payload=await result.json().catch(()=>null);
+   return NextResponse.json({ok:result.ok,data:payload,error:result.ok?undefined:(payload?.message||'No se pudo completar el picking o despacho')},{status:result.status});
+  }
   if(resource==='orders'&&body.action==='cancel'){
    if(!c.profile.permissions?.['orders.cancel']&&!isMainAdmin(c))return NextResponse.json({error:'No tienes permiso para cancelar pedidos.'},{status:403});
    const result=await fetch(new URL('/rest/v1/rpc/wms_cancel_order',c.url),{method:'POST',headers:c.headers,body:JSON.stringify({oid:body.order_id}),cache:'no-store'});
