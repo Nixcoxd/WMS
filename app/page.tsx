@@ -2,7 +2,7 @@
 /* Datos no conectados: el panel solo muestra conteos reales devueltos por PostgreSQL; nunca inventa stock ni actividad. SIN CONFIGURAR y mobileOpen se mantienen como estados explícitos de la interfaz responsive. */
 import {useCallback,useEffect,useMemo,useState} from 'react';
 import * as XLSX from 'xlsx';
-import {buildInventoryExportRows,buildInventorySummary} from '@/lib/inventory-export';
+import {buildInventoryExportRows,buildInventorySummary} from '@/lib/inventory-export.mjs';
 import UserAdmin from '@/components/UserAdmin';
 import ExcelImport from '@/components/ExcelImport';
 import Warehouse3D from '@/components/Warehouse3D';
