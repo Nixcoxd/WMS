@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 const migration=await readFile(new URL('../supabase/migrations/20261222180000_wms_controlled_picking_and_final_dispatch.sql',import.meta.url),'utf8');
 const enforce=await readFile(new URL('../supabase/migrations/20261222180500_enforce_picking_before_dispatch.sql',import.meta.url),'utf8');
+const reviewPermissions=await readFile(new URL('../supabase/migrations/20261222181500_scope_ready_picking_review_permissions.sql',import.meta.url),'utf8');
 const component=await readFile(new URL('../components/OrderPicking.tsx',import.meta.url),'utf8');
 const scanner=await readFile(new URL('../components/Scanner.tsx',import.meta.url),'utf8');
 const api=await readFile(new URL('../app/api/wms/[resource]/route.ts',import.meta.url),'utf8');
@@ -64,3 +65,5 @@ test('final printable guide distinguishes requested and delivered decimal quanti
  assert.match(guide,/CANTIDAD ENTREGADA/);
  assert.match(guide,/delivered_quantity/);
 });
+
+test('ready-order review requires dispatch permission while new picking requires picking permission',()=>{assert.match(reviewPermissions,/v_order\.status='ready'[\s\S]*?wms_require_permission\('dispatches\.confirm'\)/i);assert.match(reviewPermissions,/wms_require_permission\('picking\.prepare'\)/i);assert.match(api,/permissions\?\.\['dispatches\.confirm'\]===true/);});
