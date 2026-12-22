@@ -27,3 +27,15 @@ test('scan handling is read-only and deduplicates repeated reads', () => {
   assert.match(source, /now-lastRead\.current\.at<1400/);
   assert.doesNotMatch(source, /\.insert\(|\.update\(|\.delete\(/);
 });
+
+test('camera explicitly enables QR and common 1D barcode formats with harder decoding',()=>{
+  assert.match(source,/DecodeHintType\.POSSIBLE_FORMATS/);
+  assert.match(source,/BarcodeFormat\.QR_CODE/);
+  assert.match(source,/BarcodeFormat\.CODE_128/);
+  assert.match(source,/BarcodeFormat\.EAN_13/);
+  assert.match(source,/DecodeHintType\.TRY_HARDER/);
+});
+test('camera explains secure-context and HTTPS requirements before requesting access',()=>{
+  assert.match(source,/window\.isSecureContext/);
+  assert.match(source,/conexión HTTPS segura/);
+});
