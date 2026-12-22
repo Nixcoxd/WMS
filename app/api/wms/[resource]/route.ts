@@ -6,7 +6,7 @@ const tables:Record<string,string>={
  inventory:'wms_inventory?select=*,wms_products(sku,description),wms_warehouses(code,name),wms_locations(code,barcode_value),wms_logistic_units(sscc,sscc_scheme)&order=created_at.desc&limit=500',
  products:'wms_products?select=*&order=created_at.desc&limit=200',
  warehouses:'wms_warehouses?select=*&order=code.asc',
- locations:'wms_locations?select=*,wms_warehouses(code,name)&order=code.asc&limit=500',
+ locations:'wms_locations?select=*,wms_warehouses(code,name)&order=code.asc&limit=2000',
  receipts:'wms_receipts?select=*,wms_warehouses(code,name),wms_suppliers(rut,name),wms_receipt_items(id,expected_quantity,product_id,wms_products(sku,description),wms_receipt_pallets(id,sscc,expected_quantity,counted_quantity,status,location_id))&order=created_at.desc&limit=100',
  suppliers:'wms_suppliers?select=id,rut,name,active&active=eq.true&order=name.asc&limit=500',
  movements:'wms_movements?select=*,wms_products(sku,description)&order=created_at.desc&limit=200',
