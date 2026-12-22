@@ -187,7 +187,7 @@ export default function Receiving(){
    <form className="receiving-card" onSubmit={beginOrder}>
     <div className="receiving-card-title"><div className="receiving-card-icon"><FileText size={19}/></div><div><h3>1. Datos de la orden de ingreso</h3><p>Los datos del proveedor quedan guardados para próximas recepciones.</p></div></div>
     <div className="receiving-form-grid">
-     <label>RUT del proveedor<input value={rut} onChange={e=>{setRut(e.target.value);setError('');}} onBlur={()=>{if(rut.trim())setRut(formatRut(rut));}} placeholder="76.123.456-0" required/></label>
+     <label>RUT del proveedor<input value={rut} onChange={e=>{setRut(e.target.value);setError('');}} onBlur={()=>{if(rut.trim()){setRut(formatRut(rut));const saved=suppliers.find(s=>normalizeRut(String(s.rut))===normalizeRut(rut));if(saved)setSupplierName(saved.name);}}} placeholder="76.123.456-0" required/></label>
      <label>Nombre / razón social<input value={supplierName} onChange={e=>setSupplierName(e.target.value)} placeholder="Nombre del proveedor" list="wms-supplier-names" required/><datalist id="wms-supplier-names">{suppliers.map(s=><option key={s.id} value={s.name}/>)}</datalist></label>
      {selectedSupplier&&<div className="receiving-supplier-match"><CheckCircle2 size={14}/> Proveedor registrado: {selectedSupplier.name}</div>}
      <label>Empresa de destino<select value={company} onChange={e=>setCompany(e.target.value)}><option value="LO_INFANTE">Lo Infante · Lote MLxxxxx</option><option value="PORVENIR_SPA">Porvenir SpA · Lote Mxxxxx</option></select></label>
