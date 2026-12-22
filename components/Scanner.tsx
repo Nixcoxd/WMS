@@ -15,14 +15,14 @@ let zxingLoader:Promise<void>|null=null;
 function loadZXing(){
  if(typeof window==='undefined')return Promise.reject(new Error('La cámara requiere un navegador.'));
  if(window.ZXingBrowser)return Promise.resolve();
- if(!zxingLoader)zxingLoader=new Promise((resolve,reject)=>{
+ if(!zxingLoader)zxingLoader=new Promise<void>((resolve,reject)=>{
   const script=document.createElement('script');
   script.src='https://cdn.jsdelivr.net/npm/@zxing/browser@0.1.5/umd/index.min.js';
   script.async=true;
   script.onload=()=>window.ZXingBrowser?resolve():reject(new Error('No se pudo inicializar el lector de cámara.'));
   script.onerror=()=>reject(new Error('No se pudo cargar el motor de lectura. Comprueba tu conexión e inténtalo nuevamente.'));
   document.head.appendChild(script);
- }).catch(error=>{zxingLoader=null;throw error;});
+ }).catch((error):never=>{zxingLoader=null;throw error;});
  return zxingLoader;
 }
 
