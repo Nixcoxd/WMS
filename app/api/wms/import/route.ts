@@ -62,6 +62,8 @@ export async function POST(req:NextRequest){
    }
   }
   if(errors.length)return NextResponse.json({error:'No se inició la importación. Corrige las filas indicadas.',details:errors.slice(0,100),totalErrors:errors.length},{status:400});
+  const service=process.env.SUPABASE_SERVICE_ROLE_KEY;if(!service)throw new Error('Falta configurar la clave administrativa del WMS.');
+  const adminHeaders={apikey:service,Authorization:`Bearer ${service}`,'Content-Type':'application/json'};
   const lookupCodes=[...new Set(rows.flatMap(x=>[clean(x.sscc).toUpperCase(),clean(x.parent_sscc).toUpperCase()]).filter(Boolean))];
   const existingUnits:Row[]=lookupCodes.length?await (async()=>{
    const params=new URLSearchParams({select:'id,sscc,sscc_scheme',sscc:`in.(${lookupCodes.join(',')})`});
@@ -91,8 +93,6 @@ export async function POST(req:NextRequest){
    prepared.push({...x,product_id:product.id,location_id:location?.id??null,catalog_only:Number(x.quantity)===0});
   }
   if(errors.length)return NextResponse.json({error:'No se inició la importación. Corrige las filas indicadas.',details:errors.slice(0,100),totalErrors:errors.length},{status:400});
-  const service=process.env.SUPABASE_SERVICE_ROLE_KEY;if(!service)throw new Error('Falta configurar la clave administrativa del WMS.');
-  const adminHeaders={apikey:service,Authorization:`Bearer ${service}`,'Content-Type':'application/json'};
   // Keep the source template's product-level attributes even for zero-stock catalog rows.
   const productMetadataDone=new Set<string>();
   for(const x of prepared){const pid=String(x.product_id);if(productMetadataDone.has(pid))continue;productMetadataDone.add(pid);const current=productMap.get(clean(x.sku))||{};const p1=JSON.stringify({legacy_info1:current.info1??'',source_info1:x.info1??'',family:x.family??'',unit:x.unit??'',zone:x.zone??'',state:x.state??'',supplier:x.supplier??'',supervisor:x.supervisor??'',authorized_destination:x.authorized_destination??'',source:'ranchillo_excel'});const p2=JSON.stringify({legacy_info2:current.info2??'',source_info2:x.info2??''});const patch=await fetch(new URL('/rest/v1/wms_products?id=eq.'+encodeURIComponent(pid),c.url),{method:'PATCH',headers:{...adminHeaders,Prefer:'return=minimal'},body:JSON.stringify({info1:p1,info2:p2}),cache:'no-store'});if(!patch.ok)throw new Error('No se pudieron conservar los datos maestros del SKU '+clean(x.sku));}
