@@ -7,7 +7,8 @@ const tables:Record<string,string>={
  products:'wms_products?select=*&order=created_at.desc&limit=200',
  warehouses:'wms_warehouses?select=*&order=code.asc',
  locations:'wms_locations?select=*,wms_warehouses(code,name)&order=code.asc&limit=500',
- receipts:'wms_receipts?select=*,wms_warehouses(code,name)&order=created_at.desc&limit=100',
+ receipts:'wms_receipts?select=*,wms_warehouses(code,name),wms_suppliers(rut,name),wms_receipt_items(id,expected_quantity,product_id,wms_products(sku,description),wms_receipt_pallets(id,sscc,expected_quantity,counted_quantity,status,location_id))&order=created_at.desc&limit=100',
+ suppliers:'wms_suppliers?select=id,rut,name,active&active=eq.true&order=name.asc&limit=500',
  movements:'wms_movements?select=*,wms_products(sku,description)&order=created_at.desc&limit=200',
  counts:'wms_cycle_counts?select=*,wms_warehouses(code,name)&order=created_at.desc&limit=100',
  orders:'wms_orders?select=*,wms_order_lines(*)&order=created_at.desc&limit=100',
@@ -16,7 +17,7 @@ const tables:Record<string,string>={
  users:'wms_profiles?select=id,username,display_name,role,active,permissions,created_at&order=username.asc',
  audit:'wms_audit_logs?select=*&order=created_at.desc&limit=200'
 };
-const readPermissions:Record<string,string[]>={inventory:['inventory.view'],products:['inventory.view','products.view','products.create','orders.create','receipts.create','picking.prepare'],warehouses:['locations.view','locations.create','orders.create','receipts.create'],locations:['locations.view','locations.create'],receipts:['receipts.view','receipts.create'],movements:['movements.view','movements.transfer'],counts:['counts.view','counts.create'],orders:['orders.view','orders.create'],dispatches:['dispatches.view','dispatches.confirm'],logistic_units:['logistic_units.view','logistic_units.create'],audit:['audit.view']};
+const readPermissions:Record<string,string[]>={inventory:['inventory.view'],products:['inventory.view','products.view','products.create','orders.create','receipts.create','picking.prepare'],warehouses:['locations.view','locations.create','orders.create','receipts.create'],locations:['locations.view','locations.create'],receipts:['receipts.view','receipts.create'],suppliers:['receipts.view','receipts.create'],movements:['movements.view','movements.transfer'],counts:['counts.view','counts.create'],orders:['orders.view','orders.create'],dispatches:['dispatches.view','dispatches.confirm'],logistic_units:['logistic_units.view','logistic_units.create'],audit:['audit.view']};
 const writePermissions:Record<string,string>={products:'products.create',locations:'locations.create',receipts:'receipts.create',movements:'movements.transfer',counts:'counts.create',orders:'orders.create',dispatches:'dispatches.confirm',logistic_units:'logistic_units.create'};
 const permissionKeys=new Set([
 'inventory.view','products.view','products.create','products.edit','products.adjust','products.trace','products.export',
@@ -67,7 +68,9 @@ export async function GET(req:NextRequest,ctx:{params:Promise<{resource:string}>
    const counts=await Promise.all(names.map(async n=>{const r=await fetch(new URL('/rest/v1/'+n+'?select=id',c.url),{headers:{...c.headers,Prefer:'count=exact'},method:'HEAD',cache:'no-store'});return Number(r.headers.get('content-range')?.split('/')[1]||0)}));
    return NextResponse.json({profile:c.profile,kpis:{inventory:counts[0],receipts:counts[1],orders:counts[2],logisticUnits:counts[3]}});
   }
-  const path=tables[resource];if(!path)return NextResponse.json({error:'Módulo no disponible'},{status:404});
+  const receiptId=resource==='receipts'?req.nextUrl.searchParams.get('id'):null;
+  if(receiptId&&!/^[0-9a-f-]{36}$/i.test(receiptId))return NextResponse.json({error:'Identificador de recepción inválido.'},{status:400});
+  const path=resource==='receipts'&&receiptId?`wms_receipts?select=*,wms_warehouses(code,name),wms_suppliers(rut,name),wms_receipt_items(*,wms_products(sku,description),wms_receipt_pallets(*,wms_locations(code)))&id=eq.${encodeURIComponent(receiptId)}`:tables[resource];if(!path)return NextResponse.json({error:'Módulo no disponible'},{status:404});
   if(resource==='users'&&!isMainAdmin(c))return NextResponse.json({error:'Solo NBETANCUR puede administrar usuarios.'},{status:403});
   const required=readPermissions[resource]||[];
   if(!isMainAdmin(c)&&required.length&&!required.some(k=>c.profile.permissions?.[k]===true))return NextResponse.json({error:'No tienes permiso para consultar este módulo.'},{status:403});
@@ -105,6 +108,17 @@ export async function POST(req:NextRequest,ctx:{params:Promise<{resource:string}
   }
   const required=writePermissions[resource];
   if(!required||(!isMainAdmin(c)&&c.profile.permissions?.[required]!==true))return NextResponse.json({error:'No tienes permiso para realizar esta operación.'},{status:403});
+  if(resource==='receipts'&&typeof body.action==='string'){
+   const rpcMap:Record<string,{fn:string;args:Record<string,unknown>}>={
+    create_order:{fn:'wms_create_receipt_order',args:{p_supplier_rut:body.supplier_rut,p_supplier_name:body.supplier_name,p_destination_company:body.destination_company,p_document_type:body.document_type,p_document_number:body.document_number,p_warehouse_id:body.warehouse_id,p_notes:body.notes??null}},
+    save_plan:{fn:'wms_save_receipt_plan',args:{p_receipt_id:body.receipt_id,p_lines:body.lines}},
+    confirm:{fn:'wms_confirm_receipt_order',args:{p_receipt_id:body.receipt_id,p_counts:body.counts}}
+   };
+   const operation=rpcMap[body.action];if(!operation)return NextResponse.json({error:'Acción de recepción no reconocida.'},{status:400});
+   const result=await fetch(new URL('/rest/v1/rpc/'+operation.fn,c.url),{method:'POST',headers:c.headers,body:JSON.stringify(operation.args),cache:'no-store'});
+   const payload=await result.json().catch(()=>null);
+   return NextResponse.json({ok:result.ok,data:payload,error:result.ok?undefined:(payload?.message||'No se pudo completar la recepción')},{status:result.status});
+  }
   const actions:Record<string,{fn:string,args:Record<string,unknown>}>={
    products:{fn:'wms_create_product',args:{s:body.sku,d:body.description,n:body.net_kg_per_unit??null,g:body.gross_kg_per_unit??null,u:body.units_per_package??null,c:body.package_code??null}},
    locations:{fn:'wms_create_location',args:{w:body.warehouse_id,c:body.code}},
