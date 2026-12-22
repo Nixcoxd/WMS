@@ -395,3 +395,10 @@
 @media(max-width:900px){.receiving-sscc-verify{grid-column:1/-1}}
 
 .receiving-steps.two-step{grid-template-columns:repeat(2,minmax(0,1fr))}
+
+/* Inventario reservado: alerta visual cuando no queda stock disponible. */
+.inventory-row-reserved td{background:#fff1f0!important;color:#8f2525!important}
+.inventory-row-reserved td:first-child{box-shadow:inset 3px 0 0 #dc3636}
+.inventory-available-zero{display:inline-flex;align-items:center;justify-content:center;min-width:34px;padding:4px 8px;border:1px solid #efaaa5;border-radius:6px;background:#fee2e2;color:#b42318;font-weight:900}
+.inventory-reserve-label{display:block;margin-top:3px;color:#b42318;font-size:9px;font-weight:850;letter-spacing:.04em}
+.inventory-available{font-weight:800;color:#16804f}
