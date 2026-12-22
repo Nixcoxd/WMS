@@ -109,7 +109,7 @@ export default function Scanner({onScan}:{onScan?:(code:string)=>void}={}){
    const hints=new Map<DecodeHintType,unknown>();
    hints.set(DecodeHintType.POSSIBLE_FORMATS,[BarcodeFormat.QR_CODE,BarcodeFormat.CODE_128,BarcodeFormat.CODE_39,BarcodeFormat.CODE_93,BarcodeFormat.CODABAR,BarcodeFormat.EAN_8,BarcodeFormat.EAN_13,BarcodeFormat.UPC_A,BarcodeFormat.UPC_E,BarcodeFormat.ITF,BarcodeFormat.DATA_MATRIX,BarcodeFormat.PDF_417,BarcodeFormat.AZTEC]);
    hints.set(DecodeHintType.TRY_HARDER,true);
-   const reader=new BrowserMultiFormatReader(hints,250);
+   const reader=new BrowserMultiFormatReader(hints);
    const controls=await reader.decodeFromVideoDevice(preferred,video.current,(result)=>{
     if(result)acceptRead(result.getText());
    });
