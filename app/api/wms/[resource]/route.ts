@@ -61,7 +61,7 @@ async function auditAdmin(url:string,headers:Record<string,string>,actor:string,
  const r=await fetch(new URL('/rest/v1/wms_audit_logs',url),{method:'POST',headers:{...headers,Prefer:'return=minimal'},body:JSON.stringify({actor_id:actor,action,entity:'user',entity_id:entityId,before_data:before,after_data:after}),cache:'no-store'});
  if(!r.ok)throw new Error('El cambio se guardó, pero no se pudo registrar su auditoría. Revisa el registro antes de repetir la operación.');
 }
-async function attachStaff(url:string,rows:Record<string,unknown>[],fields:string[],headers:Record<string,string>){
+async function attachStaff(url:string,rows:Record<string,unknown>[],fields:string[]){
  const ids=Array.from(new Set(rows.flatMap(row=>fields.map(field=>row[field]).filter((value):value is string=>typeof value==='string'&&/^[0-9a-f-]{36}$/i.test(value)))));
  if(!ids.length)return rows;
  const key=process.env.SUPABASE_SERVICE_ROLE_KEY;
@@ -89,7 +89,7 @@ export async function GET(req:NextRequest,ctx:{params:Promise<{resource:string}>
   const required=readPermissions[resource]||[];
   if(!isMainAdmin(c)&&required.length&&!required.some(k=>c.profile.permissions?.[k]===true))return NextResponse.json({error:'No tienes permiso para consultar este módulo.'},{status:403});
   const r=await fetch(new URL('/rest/v1/'+path,c.url),{headers:c.headers,cache:'no-store'});
-  let data=await r.json();if(r.ok&&Array.isArray(data)){const staffFields:Record<string,string[]>={movements:['performed_by'],orders:['created_by'],dispatches:['created_by'],receipts:['created_by','received_by'],counts:['created_by','counted_by'],dispatch_guides:['created_by','dispatched_by'],audit:['actor_id']};const fields=staffFields[resource]||[];if(fields.length)data=await attachStaff(c.url,data,fields,c.headers);}return NextResponse.json(data,{status:r.status});
+  let data=await r.json();if(r.ok&&Array.isArray(data)){const staffFields:Record<string,string[]>={movements:['performed_by'],orders:['created_by'],dispatches:['created_by'],receipts:['created_by','received_by'],counts:['created_by','counted_by'],dispatch_guides:['created_by','dispatched_by'],audit:['actor_id']};const fields=staffFields[resource]||[];if(fields.length)data=await attachStaff(c.url,data,fields);}return NextResponse.json(data,{status:r.status});
  }catch(e){return NextResponse.json({error:e instanceof Error?e.message:'Error interno'},{status:401})}
 }
 export async function POST(req:NextRequest,ctx:{params:Promise<{resource:string}>}){
