@@ -3,6 +3,7 @@
 import {useCallback,useEffect,useMemo,useRef,useState} from 'react';
 import {ScanBarcode,Search,RefreshCw,Package,AlertTriangle,CheckCircle2,Camera,CameraOff,Flashlight,History,Focus,MapPin,Boxes,LoaderCircle} from 'lucide-react';
 import {BrowserMultiFormatReader} from '@zxing/browser';
+import {BarcodeFormat,DecodeHintType} from '@zxing/library';
 
 type Row=Record<string,unknown>;
 type ScanKind='location'|'pallet'|'product'|'not-found'|'';
@@ -95,6 +96,7 @@ export default function Scanner({onScan}:{onScan?:(code:string)=>void}={}){
   if(cameraBusy||cameraControl.current)return;
   setCameraBusy(true);setCameraError('');
   try{
+   if(!window.isSecureContext)throw new Error('La cámara requiere una conexión HTTPS segura. Abre WMS desde su dominio HTTPS.');
    if(!navigator.mediaDevices?.getUserMedia)throw new Error('Este navegador no permite acceder a la cámara. Usa HTTPS o un lector USB/Bluetooth.');
    const permissionStream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'}},audio:false});
    permissionStream.getTracks().forEach(track=>track.stop());
@@ -104,7 +106,10 @@ export default function Scanner({onScan}:{onScan?:(code:string)=>void}={}){
    const preferred=requestedCameraId||cameraId||available.find(device=>/back|rear|environment|trasera|posterior/i.test(device.label))?.deviceId;
    if(!available.length)throw new Error('No se detectó ninguna cámara disponible.');
    if(!video.current)throw new Error('No se pudo preparar la vista de cámara.');
-   const reader=new BrowserMultiFormatReader();
+   const hints=new Map<DecodeHintType,unknown>();
+   hints.set(DecodeHintType.POSSIBLE_FORMATS,[BarcodeFormat.QR_CODE,BarcodeFormat.CODE_128,BarcodeFormat.CODE_39,BarcodeFormat.CODE_93,BarcodeFormat.CODABAR,BarcodeFormat.EAN_8,BarcodeFormat.EAN_13,BarcodeFormat.UPC_A,BarcodeFormat.UPC_E,BarcodeFormat.ITF,BarcodeFormat.DATA_MATRIX,BarcodeFormat.PDF_417,BarcodeFormat.AZTEC]);
+   hints.set(DecodeHintType.TRY_HARDER,true);
+   const reader=new BrowserMultiFormatReader(hints,250);
    const controls=await reader.decodeFromVideoDevice(preferred,video.current,(result)=>{
     if(result)acceptRead(result.getText());
    });
