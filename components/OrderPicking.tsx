@@ -73,7 +73,7 @@ export default function OrderPicking({orderId,onClose,onComplete}:{orderId:strin
       <div className="order-picking-line-head"><b>{i+1}. {a.sku} · {a.description}</b>{a.confirmed?<span className="picking-confirmed"><CheckCircle2 size={14}/> Confirmada</span>:<span className="picking-pending">Pendiente</span>}</div>
       <div className="picking-line-meta"><span><b>Lote</b> {a.lot}</span><span><MapPin size={13}/> {a.warehouse_code} / {a.location_code}</span><span><b>Solicitado</b> {qty(a.requested_quantity)}</span><span><b>Reservado aquí</b> {qty(a.reserved_quantity)}</span></div>
       <div className="picking-input-grid">
-       <label>Cantidad recogida<input type="number" min="0" max={Number(a.reserved_quantity)} step="0.001" disabled={payload?.status==='ready'||a.confirmed} value={a.picked_quantity} onChange={e=>update(a.allocation_id,{picked_quantity:e.target.value as unknown as number,confirmed:false})}/></label>
+       <label>Cantidad recogida<input type="number" min="0" max={Number(a.reserved_quantity)} step="0.001" disabled={payload?.status==='ready'} value={a.picked_quantity} onChange={e=>update(a.allocation_id,{picked_quantity:e.target.value as unknown as number,confirmed:false})}/></label>
        <label>Observación de línea<input type="text" disabled={payload?.status==='ready'||a.confirmed} value={a.notes||''} onChange={e=>update(a.allocation_id,{notes:e.target.value})} placeholder="Opcional"/></label>
       </div>
       {shortage&&<label className="picking-shortage">Motivo de diferencia (obligatorio al confirmar)<input disabled={payload?.status==='ready'||a.confirmed} value={a.shortage_reason||''} onChange={e=>update(a.allocation_id,{shortage_reason:e.target.value})} placeholder="Ej.: faltante físico, pallet incompleto…"/></label>}
