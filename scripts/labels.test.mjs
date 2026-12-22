@@ -6,10 +6,10 @@ const labels=await readFile(new URL('../components/Labels.tsx',import.meta.url),
 const styles=await readFile(new URL('../app/globals.css',import.meta.url),'utf8');
 
 test('SSCC pallet label uses a real QR encoding of the registered SSCC',()=>{
- assert.match(labels,/function QrCode\\(\\{value\\}:\\{value:string\\}\\)/);
- assert.match(labels,/new QRCodeWriter\\(\\)\\.encode\\(value,BarcodeFormat\\.QR_CODE,256,256,new Map\\(\\)\\)/);
- assert.match(labels,/<QrCode value=\\{x\\.sscc\\}\\/>/);
- assert.doesNotMatch(labels,/data-qr|data-barcode=\\{x\\.sscc\\}/);
+ assert.ok(labels.includes('function QrCode({value}:{value:string})'));
+ assert.ok(labels.includes('new QRCodeWriter().encode(value,BarcodeFormat.QR_CODE,256,256,new Map())'));
+ assert.ok(labels.includes('<QrCode value={x.sscc}/>'));
+ assert.ok(!labels.includes('data-qr=')&&!labels.includes('data-barcode={x.sscc}'));
 });
 
 test('pallet label shows QR left and logistics details right without a position field',()=>{
