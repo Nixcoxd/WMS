@@ -16,7 +16,7 @@ test('picking allocations preserve each reserved inventory location and lot',()=
 });
 test('picking is a controlled state transition with operator and shortage audit',()=>{
  assert.match(migration,/status='picking'/i);
- assert.match(migration,/status='ready'/i);
+ assert.match(migration,/then 'ready'::public\.wms_order_status/i);
  assert.match(migration,/MOTIVO_OBLIGATORIO_POR_FALTANTE/);
  assert.match(migration,/performed_by=v_user/);
  assert.match(migration,/wms_audit\('picking\.save'/i);
