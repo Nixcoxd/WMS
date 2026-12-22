@@ -20,6 +20,8 @@ async function rpc(url:string,headers:Record<string,string>,name:string,args:Row
  const body=await r.json().catch(()=>null);if(!r.ok)throw new Error(body?.message||body?.hint||'Falló '+name);return body;
 }
 const clean=(v:unknown)=>String(v??'').trim();
+const logisticScheme=(code:string)=>/^INT-[A-Z0-9-]{4,60}$/.test(code)?'INTERNAL':'LEGACY';
+const validLogisticCode=(code:string)=>/^INT-[A-Z0-9-]{4,60}$/.test(code)||/^\\d{1,32}$/.test(code);
 export async function GET(req:NextRequest){
  try{const c=await session(req);
   const w=await fetch(new URL('/rest/v1/wms_warehouses?select=id,code,name,active&active=eq.true&order=code.asc',c.url),{headers:c.headers,cache:'no-store'});
@@ -48,8 +50,8 @@ export async function POST(req:NextRequest){
    if(Number(x.quantity)>0&&(!clean(x.lot)||!clean(x.location)))errors.push(`Fila ${n}: Lote y Ubicación son obligatorios cuando hay stock físico.`);
    const blocked=Number(x.committed||0)+Number(x.reserve_stock||0);if(Number(x.committed||0)<0||Number(x.reserve_stock||0)<0||blocked>Number(x.quantity||0))errors.push(`Fila ${n}: Comprometido + Stock Reserva no pueden superar Stock Físico.`);
    if(Number(x.net_kg||0)<0||Number(x.gross_kg||0)<0)errors.push(`Fila ${n}: los pesos no pueden ser negativos.`);
-   if(x.sscc){const code=clean(x.sscc).toUpperCase();if(!/^INT-[A-Z0-9-]{4,60}$/.test(code))errors.push(`Fila ${n}: el SSCC debe ser interno y comenzar con INT-. No se admite codificación GS1.`);if(fileSsccs.has(code))errors.push(`Fila ${n}: el SSCC ${code} está repetido. Cada pallet debe tener un identificador único en todo el archivo.`);fileSsccs.add(code);}
-   if(x.parent_sscc&& !/^INT-[A-Z0-9-]{4,60}$/.test(clean(x.parent_sscc).toUpperCase()))errors.push(`Fila ${n}: SSCC Padre debe ser un código interno que comience con INT-.`);
+   if(x.sscc){const code=clean(x.sscc).toUpperCase();if(!(/^INT-[A-Z0-9-]{4,60}$/.test(code)||/^\\d{1,32}$/.test(code)))errors.push(`Fila ${n}: el identificador debe ser INT- o un LPN histórico numérico; no se transforma en GS1.`);if(fileSsccs.has(code))errors.push(`Fila ${n}: el identificador ${code} está repetido. Cada pallet requiere un identificador único.`);fileSsccs.add(code);}
+   if(x.parent_sscc&& !(/^INT-[A-Z0-9-]{4,60}$/.test(clean(x.parent_sscc).toUpperCase())||/^\\d{1,32}$/.test(clean(x.parent_sscc))))errors.push(`Fila ${n}: SSCC Padre debe ser INT- o un LPN histórico numérico.`);
    if(x.available!==undefined&&x.available!==''&&Number(x.available)!==Number(x.quantity||0)-Number(x.committed||0)-Number(x.reserve_stock||0))errors.push(`Fila ${n}: Disponible debe ser igual a Stock Físico menos Comprometido y Stock Reserva.`);
   }
   if(errors.length)return NextResponse.json({error:'Hay filas que requieren corrección.',details:errors.slice(0,100),totalErrors:errors.length},{status:400});
@@ -84,7 +86,7 @@ export async function POST(req:NextRequest){
   const childCodes=new Set(rows.map(x=>clean(x.sscc).toUpperCase()).filter(Boolean));
   const parentChildCollision=[...parentCodes].find(code=>childCodes.has(code));
   if(parentChildCollision)return NextResponse.json({error:'No se inició la importación: un mismo SSCC no puede ser pallet y SSCC padre.',details:['Código conflictivo: '+parentChildCollision],totalErrors:1},{status:400});
-  const invalidParent=existingUnits.find(unit=>parentCodes.has(clean(unit.sscc).toUpperCase())&&clean(unit.sscc_scheme).toUpperCase()!=='INTERNAL');
+  const invalidParent=existingUnits.find(unit=>{const code=clean(unit.sscc).toUpperCase();return parentCodes.has(code)&&clean(unit.sscc_scheme).toUpperCase()!==logisticScheme(code);});
   if(invalidParent)return NextResponse.json({error:'No se inició la importación: el SSCC padre existente no es un identificador interno.',details:['SSCC padre: '+clean(invalidParent.sscc)],totalErrors:1},{status:400});
   const productRes=await fetch(new URL('/rest/v1/wms_products?select=id,sku,description,net_kg_per_unit,gross_kg_per_unit,units_per_package,package_code,info1,info2',c.url),{headers:c.headers,cache:'no-store'});
   if(!productRes.ok)throw new Error('No se pudo consultar el catálogo de artículos');
@@ -105,8 +107,8 @@ export async function POST(req:NextRequest){
   // New pallet SSCCs make each receipt a distinct traceable logistic unit.
   const parentMap=new Map<string,string>();const unitMap=new Map<string,string>();const lines:Row[]=[];const postImport:Row[]=[];
   for(let i=0;i<prepared.length;i++){const x=prepared[i];if(Number(x.quantity)<=0)continue;let parentId:string|null=null;
-   if(clean(x.parent_sscc)){const parentCode=clean(x.parent_sscc).toUpperCase();if(!parentMap.has(parentCode)){const existing=existingByCode.get(parentCode);if(existing)parentMap.set(parentCode,String(existing.id));else{const id=await rpc(c.url,c.headers,'wms_create_logistic_unit',{code:parentCode,scheme:'INTERNAL'});parentMap.set(parentCode,String(id));}}parentId=parentMap.get(parentCode)!;}
-   const explicit=clean(x.sscc).toUpperCase();const unitKey=explicit||'AUTO:'+String(i);let lu=unitMap.get(unitKey);if(!lu){const code=explicit||'INT-RAN-IMP-'+Date.now().toString(36).toUpperCase()+'-'+String(i+1).padStart(5,'0');lu=String(await rpc(c.url,c.headers,'wms_create_logistic_unit',{code,scheme:'INTERNAL'}));unitMap.set(unitKey,lu);}
+   if(clean(x.parent_sscc)){const parentCode=clean(x.parent_sscc).toUpperCase();if(!parentMap.has(parentCode)){const existing=existingByCode.get(parentCode);if(existing)parentMap.set(parentCode,String(existing.id));else{const id=await rpc(c.url,c.headers,'wms_create_logistic_unit',{code:parentCode,scheme:logisticScheme(parentCode)});parentMap.set(parentCode,String(id));}}parentId=parentMap.get(parentCode)!;}
+   const explicit=clean(x.sscc).toUpperCase();const unitKey=explicit||'AUTO:'+String(i);let lu=unitMap.get(unitKey);if(!lu){const code=explicit||'INT-RAN-IMP-'+Date.now().toString(36).toUpperCase()+'-'+String(i+1).padStart(5,'0');lu=String(await rpc(c.url,c.headers,'wms_create_logistic_unit',{code,scheme:logisticScheme(code)}));unitMap.set(unitKey,lu);}
    if(parentId){const patch=await fetch(new URL('/rest/v1/wms_logistic_units?id=eq.'+encodeURIComponent(String(lu)),c.url),{method:'PATCH',headers:{...adminHeaders,Prefer:'return=minimal'},body:JSON.stringify({sscc_parent_id:parentId}),cache:'no-store'});if(!patch.ok)throw new Error('No se pudo vincular el SSCC padre en la fila '+(i+1));}
    lines.push({product_id:x.product_id,location_id:x.location_id,logistic_unit_id:lu,lot:clean(x.lot),quantity:Number(x.quantity),net_kg:Number(x.net_kg||0),gross_kg:Number(x.gross_kg||0),manufactured_on:x.manufactured_on||null,expires_on:x.expires_on||null,package_count:Number(x.package_count||0),package_code:clean(x.package_code)||null});
    postImport.push({product_id:x.product_id,location_id:x.location_id,logistic_unit_id:lu,lot:clean(x.lot),reserved_units:Number(x.reserved||0),received_on:x.received_on||null,info1:JSON.stringify({source_info1:x.info1??'',family:x.family??'',unit:x.unit??'',zone:x.zone??'',state:x.state??'',supplier:x.supplier??'',supervisor:x.supervisor??'',authorized_destination:x.authorized_destination??'',committed:Number(x.committed||0),reserve_stock:Number(x.reserve_stock||0)}),info2:JSON.stringify({source_info2:x.info2??'',source:'ranchillo_excel'}),package_count:Number(x.package_count||0),package_code:clean(x.package_code)||null});
