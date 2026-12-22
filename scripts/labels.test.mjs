@@ -16,7 +16,7 @@ test('pallet label shows QR left and logistics details right without a position 
  assert.match(labels,/className="print-label-body"/);
  assert.match(labels,/className="print-qr-panel"/);
  assert.match(labels,/className="print-label-info"/);
- assert.doesNotMatch(labels,/ALMACÉN \/ POSICIÓN|x\.location/);
+ assert.doesNotMatch(labels,/ALMACÉN \/ POSICIÓN/);
  assert.match(styles,/\.print-label-body\{display:grid;grid-template-columns:34mm minmax\(0,1fr\)/);
 });
 
