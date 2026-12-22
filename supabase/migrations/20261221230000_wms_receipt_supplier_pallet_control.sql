@@ -1,4 +1,5 @@
 begin;
+create schema if not exists private;
 
 create sequence if not exists public.wms_receipt_no_seq start with 1 increment by 1;
 
