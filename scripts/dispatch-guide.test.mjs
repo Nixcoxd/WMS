@@ -14,3 +14,5 @@ test('orders API returns the persistent guide relation and UI exposes view and p
 test('print layout targets A4 and excludes application controls',()=>{assert.match(css,/@page\s*\{\s*size:\s*A4 portrait/i);assert.match(css,/dispatch-guide-actions\{[^}]*display:none/i);});
 
 test('guide status follows cancellation and completed dispatch without touching quantities',()=>{assert.match(statusMigration,/after update of status on public\.wms_orders/i);assert.match(statusMigration,/'cancelled','dispatched'/i);assert.match(component,/DESPACHADO/);});
+
+test('guide component types persisted line snapshots before rendering',()=>{assert.match(component,/const lines:GuideLine\[\]/);});
