@@ -89,7 +89,7 @@ export async function GET(req:NextRequest,ctx:{params:Promise<{resource:string}>
   const required=readPermissions[resource]||[];
   if(!isMainAdmin(c)&&required.length&&!required.some(k=>c.profile.permissions?.[k]===true))return NextResponse.json({error:'No tienes permiso para consultar este módulo.'},{status:403});
   const r=await fetch(new URL('/rest/v1/'+path,c.url),{headers:c.headers,cache:'no-store'});
-  let data=await r.json();if(r.ok&&Array.isArray(data)){const staffFields:Record<string,string[]>={movements:['performed_by'],orders:['created_by'],dispatches:['created_by'],receipts:['created_by','received_by'],counts:['created_by','counted_by'],dispatch_guides:['created_by','dispatched_by'],audit:['actor_id']};const fields=staffFields[resource]||[];if(fields.length)data=await attachStaff(c.url,data,fields);}return NextResponse.json(data,{status:r.status});
+  let data=await r.json();if(r.ok&&Array.isArray(data)){const staffFields:Record<string,string[]>={movements:['performed_by'],orders:['created_by'],dispatches:['created_by'],receipts:['created_by','received_by'],counts:['created_by','counted_by'],dispatch_guides:['created_by','dispatched_by'],audit:['actor_id'],logistic_units:['created_by']};const fields=staffFields[resource]||[];if(fields.length)data=await attachStaff(c.url,data,fields);}return NextResponse.json(data,{status:r.status});
  }catch(e){return NextResponse.json({error:e instanceof Error?e.message:'Error interno'},{status:401})}
 }
 export async function POST(req:NextRequest,ctx:{params:Promise<{resource:string}>}){
