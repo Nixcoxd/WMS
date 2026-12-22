@@ -46,7 +46,7 @@ test('API authorizes the three picking and dispatch operations',()=>{
  assert.match(api,/dispatches\.confirm/);
  assert.match(api,/wms_start_order_picking/);
  assert.match(api,/wms_save_order_picking/);
- assert.match(api,/wms_confirm_order_dispatch/);assert.match(api,/inventory:\['inventory\.view','picking\.view','picking\.prepare','picking\.confirm'\]/);assert.match(api,/locations:\['locations\.view','locations\.create','receipts\.create','picking\.prepare','picking\.confirm'\]/);
+ assert.match(api,/wms_confirm_order_dispatch/);assert.match(api,/inventory:\['inventory\.view','picking\.view','picking\.prepare','picking\.confirm','movements\.transfer'\]/);assert.match(api,/locations:\['locations\.view','locations\.create','receipts\.create','picking\.prepare','picking\.confirm','movements\.transfer'\]/);
 });
 test('orders UI exposes preparation, continuation, review and definitive guide',()=>{
  assert.match(page,/Preparar pedido/);
