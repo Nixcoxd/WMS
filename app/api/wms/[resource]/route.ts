@@ -11,13 +11,14 @@ const tables:Record<string,string>={
  suppliers:'wms_suppliers?select=id,rut,name,active&active=eq.true&order=name.asc&limit=500',
  movements:'wms_movements?select=*,wms_products(sku,description)&order=created_at.desc&limit=200',
  counts:'wms_cycle_counts?select=*,wms_warehouses(code,name)&order=created_at.desc&limit=100',
- orders:'wms_orders?select=*,wms_warehouses(code,name),wms_order_lines(*,wms_products(sku,description))&order=created_at.desc&limit=100',
+ orders:'wms_orders?select=*,wms_warehouses(code,name),wms_order_lines(*,wms_products(sku,description)),wms_dispatch_guides(*)&order=created_at.desc&limit=100',
+ dispatch_guides:'wms_dispatch_guides?select=*&order=created_at.desc&limit=200',
  dispatches:'wms_dispatches?select=*&order=dispatched_at.desc&limit=100',
  logistic_units:'wms_logistic_units?select=*&order=created_at.desc&limit=200',
  users:'wms_profiles?select=id,username,display_name,role,active,permissions,created_at&order=username.asc',
  audit:'wms_audit_logs?select=*&order=created_at.desc&limit=200'
 };
-const readPermissions:Record<string,string[]>={inventory:['inventory.view'],products:['inventory.view','products.view','products.create','orders.create','receipts.create','picking.prepare'],warehouses:['locations.view','locations.create','orders.create','receipts.create'],locations:['locations.view','locations.create','receipts.create'],receipts:['receipts.view','receipts.create'],suppliers:['receipts.view','receipts.create'],movements:['movements.view','movements.transfer'],counts:['counts.view','counts.create'],orders:['orders.view','orders.create'],dispatches:['dispatches.view','dispatches.confirm'],logistic_units:['logistic_units.view','logistic_units.create'],audit:['audit.view']};
+const readPermissions:Record<string,string[]>={inventory:['inventory.view'],products:['inventory.view','products.view','products.create','orders.create','receipts.create','picking.prepare'],warehouses:['locations.view','locations.create','orders.create','receipts.create'],locations:['locations.view','locations.create','receipts.create'],receipts:['receipts.view','receipts.create'],suppliers:['receipts.view','receipts.create'],movements:['movements.view','movements.transfer'],counts:['counts.view','counts.create'],orders:['orders.view','orders.create'],dispatches:['dispatches.view','dispatches.confirm'],dispatch_guides:['orders.view','orders.create','dispatches.view','dispatches.confirm'],logistic_units:['logistic_units.view','logistic_units.create'],audit:['audit.view']};
 const writePermissions:Record<string,string>={products:'products.create',locations:'locations.create',receipts:'receipts.create',movements:'movements.transfer',counts:'counts.create',orders:'orders.create',dispatches:'dispatches.confirm',logistic_units:'logistic_units.create'};
 const permissionKeys=new Set([
 'inventory.view','products.view','products.create','products.edit','products.adjust','products.trace','products.export',
