@@ -1,0 +1,10 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {buildInventoryExportRows,buildInventorySummary} from '../lib/inventory-export.mjs';
+const sample=[
+ {lot:'M23524',total_units:500,reserved_units:0,net_kg:0,gross_kg:0,received_on:'2026-12-21',info1:'Carga inicial',info2:'UN',package_count:0,package_code:null,wms_products:{sku:'008012004',description:'CAJA CARTON 48X27X18'},wms_warehouses:{code:'INSUMOS',name:'INSUMOS'},wms_locations:{code:'0-0-0'},wms_logistic_units:{sscc:'400303'}},
+ {lot:'M23524',total_units:500,reserved_units:100,net_kg:12,gross_kg:13,received_on:null,wms_products:{sku:'8012004',description:'CAJA CARTON 48X27X18'},wms_warehouses:{code:'INSUMOS',name:'INSUMOS'},wms_locations:{code:'0-0-0'},wms_logistic_units:{sscc:'400304'}}
+];
+test('export maps relations to readable values and preserves text identifiers',()=>{const rows=buildInventoryExportRows(sample);assert.equal(rows[0]['Código artículo'],'008012004');assert.equal(rows[0].Bodega,'INSUMOS');assert.equal(rows[0].Ubicación,'0-0-0');assert.equal(rows[0].SSCC,'400303');assert.equal(rows[0].Lote,'M23524');assert.equal(rows[0].Disponible,500);assert.equal(rows[0]['Unidad de medida'],'UN');assert.equal(rows[0]['Fecha recepción'].toISOString().slice(0,10),'2026-12-21');});
+test('each pallet remains separate and summary counts each inventory row once',()=>{const rows=buildInventoryExportRows(sample);const summary=buildInventorySummary(sample);assert.equal(rows.length,2);assert.deepEqual(rows.map(x=>x.SSCC),['400303','400304']);assert.equal(summary.totalRecords,2);assert.equal(summary.distinctSkus,2);assert.equal(summary.totalUnits,1000);assert.equal(summary.reservedUnits,100);assert.equal(summary.availableUnits,900);assert.equal(summary.byWarehouse[0].records,2);});
+test('missing relations become blank cells instead of UUIDs or JSON',()=>{const row=buildInventoryExportRows([{lot:'L1',total_units:0,reserved_units:0,wms_products:null,wms_warehouses:null,wms_locations:null,wms_logistic_units:null}])[0];assert.equal(row['Código artículo'],'');assert.equal(row.Bodega,'');assert.equal(row.Ubicación,'');assert.equal(row.SSCC,'');});
