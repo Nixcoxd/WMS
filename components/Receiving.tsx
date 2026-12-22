@@ -3,6 +3,7 @@
 import {useCallback,useEffect,useMemo,useState} from 'react';
 import {AlertTriangle,ArrowLeft,ArrowRight,Check,CheckCircle2,ClipboardList,FileText,Package,Plus,RefreshCw,Save,ShieldCheck,Trash2,Boxes} from 'lucide-react';
 
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Row=Record<string,any>;
 type Receipt=Row;
 type Pallet={key:string;id?:string;sscc?:string;expected_quantity:string;counted_quantity:string;location_id:string;net_kg:string;gross_kg:string;status?:string};
@@ -207,7 +208,7 @@ export default function Receiving(){
   {receipt&&step==='items'&&<div className="receiving-card">
    <div className="receiving-order-summary"><div><span className="eyebrow">ORDEN DE INGRESO · BORRADOR</span><h3>{receipt.receipt_no}</h3><p>{receipt.supplier_name} · RUT {receipt.supplier_rut} · {receipt.document_type==='FACTURA'?'Factura':'Guía de despacho'} {receipt.document_number}</p></div><div className="receiving-lot"><small>LOTE CORRELATIVO</small><b>{receipt.lot_code}</b><span>{receipt.destination_company==='LO_INFANTE'?'LO INFANTE':'PORVENIR SPA'}</span></div></div>
    <div className="receiving-card-title"><div className="receiving-card-icon"><Package size={19}/></div><div><h3>2. Artículos y distribución de pallets</h3><p>Selecciona el SKU: la descripción se completa automáticamente. La cantidad debe coincidir con el documento.</p></div></div>
-   <div className="receiving-lines">{lines.map((line,index)=>{
+   <div className="receiving-lines">{lines.map(line=>{
     const product=products.find(p=>p.id===line.product_id);
     const palletExpected=line.pallets.reduce((sum,p)=>sum+num(p.expected_quantity),0);
     return <article className="receiving-line-card" key={line.key}>
