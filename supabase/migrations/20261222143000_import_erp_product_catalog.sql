@@ -96,7 +96,6 @@ values
 ('8032010','ETI MANTECOSO LAM. 400G HUILCO CHILE'),
 ('8032015','ETI MANTECOSO LAM. 3K HUILCO CHILE'),
 ('8032024','ETI MANTECOSO TZO. 200G HUILCO CHILE'),
-('8032029','ETI MANTECOSO ARTESANAL LAM. 400G HUILCO CHILE'),
 ('8032040','ETI MANTECOSO ARTESANAL TZO. 300G HUILCO'),
 ('8121001','ETI CHANCO LAM. 500G HUILCO'),
 ('8121002','ETI CHANCO LAM. 400G HUILCO'),
@@ -185,12 +184,15 @@ on conflict (sku) do nothing;
 insert into public.wms_audit_logs (actor_id, action, entity, entity_id, before_data, after_data)
 select p.id, 'product_catalog.erp_import', 'product_catalog', 'ERP',
        null,
-       jsonb_build_object('source','ERP user-provided list','unique_skus',176,'conflict_policy','existing descriptions preserved')
+       jsonb_build_object('source','ERP user-provided list','unique_skus',175,'conflict_policy','existing descriptions preserved')
 from public.wms_profiles p
 where p.username='NBETANCUR'
   and not exists (
     select 1 from public.wms_audit_logs a
     where a.action='product_catalog.erp_import' and a.entity='product_catalog' and a.entity_id='ERP'
-      and a.after_data->>'unique_skus'='176'
+      and a.after_data->>'unique_skus'='175'
   )
 limit 1;
+
+-- Source conflict intentionally excluded: SKU 8032029 has two distinct ERP descriptions.
+-- Resolve with the ERP owner before importing that SKU.
