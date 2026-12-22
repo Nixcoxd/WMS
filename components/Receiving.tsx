@@ -28,6 +28,7 @@ function newLine():Line{
 function responseError(data:Row,fallback:string){return data?.error||data?.message||fallback;}
 export default function Receiving(){
  const [products,setProducts]=useState<Row[]>([]);
+ const [productSearch,setProductSearch]=useState<Record<string,string>>({});
  const [warehouses,setWarehouses]=useState<Row[]>([]);
  const [locations,setLocations]=useState<Row[]>([]);
  const [suppliers,setSuppliers]=useState<Row[]>([]);
@@ -215,7 +216,7 @@ export default function Receiving(){
     return <article className="receiving-line-card" key={line.key}>
      <div className="receiving-line-heading"><b>Artículo {index+1}</b>{lines.length>1&&<button type="button" className="receiving-remove" onClick={()=>setLines(v=>v.filter(x=>x.key!==line.key))}><Trash2 size={14}/> Quitar artículo</button>}</div>
      <div className="receiving-form-grid">
-      <label>Código SKU / artículo<select value={line.product_id} onChange={e=>updateLine(line.key,{product_id:e.target.value})}><option value="">Selecciona código de artículo</option>{products.map(p=><option key={p.id} value={p.id}>{p.sku} — {p.description}</option>)}</select></label>
+      <label className="receiving-product-search">Buscar artículo ERP<input value={productSearch[line.key]??(product?String(product.sku):'')} onChange={e=>{setProductSearch(v=>({...v,[line.key]:e.target.value}));if(line.product_id)updateLine(line.key,{product_id:''});}} placeholder="Escribe código o descripción…" autoComplete="off" role="combobox" aria-expanded={Boolean((productSearch[line.key]||'').trim())} aria-label="Buscar artículo por código ERP o descripción"/>{(productSearch[line.key]||'').trim()&&!line.product_id&&<div className="receiving-product-results" role="listbox">{products.filter(p=>{const q=String(productSearch[line.key]||'').trim().toLocaleLowerCase('es');return String(p.sku||'').toLocaleLowerCase('es').includes(q)||String(p.description||'').toLocaleLowerCase('es').includes(q);}).slice(0,15).map(p=><button type="button" role="option" aria-selected="false" key={p.id} onClick={()=>{updateLine(line.key,{product_id:p.id});setProductSearch(v=>({...v,[line.key]:String(p.sku)}));setError('');}}><b>{p.sku}</b><span>{p.description}</span></button>)}{products.filter(p=>{const q=String(productSearch[line.key]||'').trim().toLocaleLowerCase('es');return String(p.sku||'').toLocaleLowerCase('es').includes(q)||String(p.description||'').toLocaleLowerCase('es').includes(q);}).length===0&&<small>No se encontraron artículos. Revisa el código o la descripción.</small>}</div>}</label>
       <label>Cantidad según factura<input type="number" min="0.001" step="0.001" value={line.expected_quantity} onChange={e=>updateLine(line.key,{expected_quantity:e.target.value})} placeholder="Ej. 3000"/></label>
       {product&&<div className="receiving-product-auto"><CheckCircle2 size={15}/><span><b>{product.description}</b><small>SKU {product.sku} · artículo reconocido automáticamente</small></span></div>}
       <label>KG neto total<input type="number" min="0" step="0.001" value={line.net_kg} onChange={e=>updateLine(line.key,{net_kg:e.target.value})}/></label>
