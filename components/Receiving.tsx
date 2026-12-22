@@ -6,7 +6,7 @@ import {AlertTriangle,ArrowLeft,ArrowRight,Check,CheckCircle2,ClipboardList,File
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Row=Record<string,any>;
 type Receipt=Row;
-type Pallet={key:string;id?:string;sscc?:string;expected_quantity:string;counted_quantity:string;location_id:string;net_kg:string;gross_kg:string;status?:string};
+type Pallet={key:string;id?:string;sscc?:string;expected_quantity:string;counted_quantity:string;location_id:string;net_kg:string;gross_kg:string;status?:string;sscc_verified:boolean};
 type Line={key:string;product_id:string;expected_quantity:string;net_kg:string;gross_kg:string;manufactured_on:string;expires_on:string;split_count:string;pallets:Pallet[]};
 const makeKey=()=>typeof crypto!=='undefined'&&'randomUUID'in crypto?crypto.randomUUID():String(Math.random()).slice(2);
 const num=(v:unknown)=>Number(v||0);
@@ -23,7 +23,7 @@ function formatRut(value:string){
  const clean=normalizeRut(value);return clean.length>1?clean.slice(0,-1)+'-'+clean.slice(-1):value;
 }
 function newLine(warehouseLocations:Row[]):Line{
- return {key:makeKey(),product_id:'',expected_quantity:'',net_kg:'0',gross_kg:'0',manufactured_on:'',expires_on:'',split_count:'1',pallets:[{key:makeKey(),expected_quantity:'',counted_quantity:'0',location_id:warehouseLocations[0]?.id||'',net_kg:'0',gross_kg:'0'}]};
+ return {key:makeKey(),product_id:'',expected_quantity:'',net_kg:'0',gross_kg:'0',manufactured_on:'',expires_on:'',split_count:'1',pallets:[{key:makeKey(),expected_quantity:'',counted_quantity:'0',location_id:warehouseLocations[0]?.id||'',net_kg:'0',gross_kg:'0',sscc_verified:false}]};
 }
 function responseError(data:Row,fallback:string){return data?.error||data?.message||fallback;}
 export default function Receiving(){
@@ -102,7 +102,7 @@ export default function Receiving(){
    if(!r.ok||!Array.isArray(d)||!d[0])throw new Error(responseError(d,'No se pudo abrir la orden.'));
    const x=d[0];setReceipt(x);setRut(x.supplier_rut||'');setSupplierName(x.supplier_name||'');setCompany(x.destination_company||'LO_INFANTE');setDocumentType(x.document_type||'FACTURA');setDocumentNumber(x.document_number||'');setWarehouseId(x.warehouse_id||'');setNotes(x.notes||'');
    const itemRows=Array.isArray(x.wms_receipt_items)?x.wms_receipt_items:[];
-   setLines(itemRows.map((item:Row)=>({key:makeKey(),product_id:item.product_id,expected_quantity:String(item.expected_quantity),net_kg:String(item.net_kg||0),gross_kg:String(item.gross_kg||0),manufactured_on:item.manufactured_on||'',expires_on:item.expires_on||'',split_count:String(item.wms_receipt_pallets?.length||1),pallets:(item.wms_receipt_pallets||[]).map((p:Row)=>({key:makeKey(),id:p.id,sscc:p.sscc,expected_quantity:String(p.expected_quantity),counted_quantity:String(p.counted_quantity??0),location_id:p.location_id,net_kg:String(p.net_kg||0),gross_kg:String(p.gross_kg||0),status:p.status}))})));
+   setLines(itemRows.map((item:Row)=>({key:makeKey(),product_id:item.product_id,expected_quantity:String(item.expected_quantity),net_kg:String(item.net_kg||0),gross_kg:String(item.gross_kg||0),manufactured_on:item.manufactured_on||'',expires_on:item.expires_on||'',split_count:String(item.wms_receipt_pallets?.length||1),pallets:(item.wms_receipt_pallets||[]).map((p:Row)=>({key:makeKey(),id:p.id,sscc:p.sscc,expected_quantity:String(p.expected_quantity),counted_quantity:String(p.counted_quantity??0),location_id:p.location_id,net_kg:String(p.net_kg||0),gross_kg:String(p.gross_kg||0),status:p.status,sscc_verified:p.sscc_verified===true}))})));
    setStep(itemRows.length?'verify':'items');
   }catch(e){setError(e instanceof Error?e.message:'No se pudo abrir la recepción.');}
   finally{setSaving(false);}
@@ -115,14 +115,14 @@ export default function Receiving(){
   let remaining=quantity;
   const palletRows=Array.from({length:count},(_,i)=>{
    const q=i===count-1?Number(remaining.toFixed(3)):base;remaining=Number((remaining-q).toFixed(3));
-   return {key:makeKey(),expected_quantity:String(q),counted_quantity:'0',location_id:availableLocations[0]?.id||'',net_kg:String(num(line.net_kg)*q/quantity),gross_kg:String(num(line.gross_kg)*q/quantity)};
+   return {key:makeKey(),expected_quantity:String(q),counted_quantity:'0',location_id:availableLocations[0]?.id||'',net_kg:String(num(line.net_kg)*q/quantity),gross_kg:String(num(line.gross_kg)*q/quantity),sscc_verified:false};
   });
   updateLine(line.key,{pallets:palletRows});setError('');
  };
  const addPallet=(line:Line)=>{
   const assigned=line.pallets.reduce((sum,p)=>sum+num(p.expected_quantity),0);
   const remaining=Math.max(0,num(line.expected_quantity)-assigned);
-  updateLine(line.key,{pallets:[...line.pallets,{key:makeKey(),expected_quantity:String(remaining),counted_quantity:'0',location_id:availableLocations[0]?.id||'',net_kg:'0',gross_kg:'0'}]});
+  updateLine(line.key,{pallets:[...line.pallets,{key:makeKey(),expected_quantity:String(remaining),counted_quantity:'0',location_id:availableLocations[0]?.id||'',net_kg:'0',gross_kg:'0',sscc_verified:false}]});
  };
  const removePallet=(line:Line,key:string)=>{
   if(line.pallets.length<=1)return;
@@ -146,7 +146,7 @@ export default function Receiving(){
   try{
    const payload=lines.map(line=>({product_id:line.product_id,expected_quantity:num(line.expected_quantity),net_kg:num(line.net_kg),gross_kg:num(line.gross_kg),manufactured_on:line.manufactured_on||null,expires_on:line.expires_on||null,pallets:line.pallets.map(p=>({expected_quantity:num(p.expected_quantity),counted_quantity:0,location_id:p.location_id,net_kg:num(p.net_kg),gross_kg:num(p.gross_kg)}))}));
    const data=await post({action:'save_plan',receipt_id:receipt.id,lines:payload});
-   const saved=(data?.items||[]).map((item:Row,index:number)=>({...lines[index],product_id:item.product_id,pallets:(item.pallets||[]).map((p:Row,pIndex:number)=>({...lines[index].pallets[pIndex],id:p.id,sscc:p.sscc,expected_quantity:String(p.expected_quantity),counted_quantity:String(p.counted_quantity),location_id:p.location_id,status:p.status}))}));
+   const saved=(data?.items||[]).map((item:Row,index:number)=>({...lines[index],product_id:item.product_id,pallets:(item.pallets||[]).map((p:Row,pIndex:number)=>({...lines[index].pallets[pIndex],id:p.id,sscc:p.sscc,expected_quantity:String(p.expected_quantity),counted_quantity:String(p.counted_quantity),location_id:p.location_id,status:p.status,sscc_verified:p.sscc_verified===true}))}));
    setLines(saved);setStep('verify');setSuccess('Planificación guardada. Se generó un SSCC interno único para cada pallet.');await loadDrafts();
   }catch(e){setError(e instanceof Error?e.message:'No se pudo guardar la planificación.');}
   finally{setSaving(false);}
@@ -154,8 +154,10 @@ export default function Receiving(){
  const confirmReceipt=async()=>{
   setError('');setSuccess('');
   if(!receipt?.id||!lines.length){setError('No hay una recepción lista para confirmar.');return;}
-  const counts=lines.flatMap(line=>line.pallets.map(p=>({pallet_id:p.id,counted_quantity:num(p.counted_quantity)})));
+  const counts=lines.flatMap(line=>line.pallets.map(p=>({pallet_id:p.id,counted_quantity:num(p.counted_quantity),sscc_verified:p.sscc_verified===true})));
   if(counts.some(p=>!p.pallet_id)){setError('Guarda primero la planificación para asignar los SSCC.');return;}
+  if(counts.some(p=>!p.sscc_verified)){setError('Confirma que el código SSCC de cada pallet sea correcto antes de cerrar la recepción.');return;}
+  if(totalCounted<=0){setError('No puedes confirmar una recepción sin unidades físicas contadas.');return;}
   if(lines.some(line=>line.pallets.some(p=>num(p.counted_quantity)>num(p.expected_quantity)))){
    setError('Hay un pallet con más unidades que su cantidad planificada. Corrige el conteo antes de confirmar.');return;
   }
@@ -244,7 +246,7 @@ export default function Receiving(){
      {line.pallets.map((p,pIndex)=>{
       const actual=num(p.counted_quantity),expected=num(p.expected_quantity),state=actual>expected?'over':actual===expected?'ok':actual===0?'missing':'short';
       return <div className={'receiving-verify-pallet '+state} key={p.key}>
-       <div className="receiving-verify-identity"><Package size={17}/><div><b>Pallet {pIndex+1}</b><strong>{p.sscc||'SSCC pendiente'}</strong><small>Ubicación: {locations.find(l=>l.id===p.location_id)?.code||'—'}</small></div></div>
+       <div className="receiving-verify-identity"><Package size={17}/><div><b>Pallet {pIndex+1}</b><strong>{p.sscc||'SSCC pendiente'}</strong><small>Ubicación: {locations.find(l=>l.id===p.location_id)?.code||'—'}</small></div></div><label className="receiving-sscc-verify"><input type="checkbox" checked={p.sscc_verified===true} onChange={e=>updatePallet(line.key,p.key,{sscc_verified:e.target.checked})}/><span>Confirmar SSCC correcto</span></label>
        <div className="receiving-verify-expected"><small>Factura / planificado</small><b>{money(expected)}</b></div>
        <label className="receiving-count-input">Cantidad física contada<input type="number" min="0" step="0.001" value={p.counted_quantity} onChange={e=>updatePallet(line.key,p.key,{counted_quantity:e.target.value})}/></label>
        <div className="receiving-verify-status">{state==='ok'?<><CheckCircle2 size={16}/> Correcto</>:state==='over'?<><AlertTriangle size={16}/> EXCESO: supera la cantidad planificada</>:state==='missing'?<><AlertTriangle size={16}/> Sin unidades contadas</>:<><AlertTriangle size={16}/> Faltan {money(expected-actual)} unidades</>}</div>
@@ -255,9 +257,10 @@ export default function Receiving(){
    <div className="receiving-reconciliation">
     <div><small>CANTIDAD DOCUMENTO</small><b>{money(totalExpected)}</b></div><div><small>CONTEO FÍSICO</small><b>{money(totalCounted)}</b></div><div className={totalCounted>totalExpected?'over':totalCounted<totalExpected?'warn':'ok'}><small>{totalCounted>totalExpected?'EXCESO':totalCounted<totalExpected?'FALTANTE':'DIFERENCIA'}</small><b>{money(Math.abs(totalExpected-totalCounted))}</b></div>
    </div>
+   {lines.some(line=>line.pallets.some(p=>p.sscc_verified!==true))&&<div className="receiving-alert warning"><AlertTriangle size={17}/> Debes marcar como correcto el SSCC de cada pallet antes de confirmar.</div>}
    {lines.some(line=>line.pallets.some(p=>num(p.counted_quantity)>num(p.expected_quantity)))&&<div className="receiving-alert error"><AlertTriangle size={17}/> Un pallet supera la cantidad autorizada. Corrige el conteo; no se permitirá confirmar un exceso.</div>}
    {totalCounted<totalExpected&&<div className="receiving-alert warning"><AlertTriangle size={17}/> Hay un faltante de {money(totalExpected-totalCounted)} unidades. Puedes registrar la recepción parcial; el faltante quedará auditado y no ingresará al stock.</div>}
-   <div className="receiving-actions"><button type="button" className="secondary-button" onClick={()=>setStep('items')}><ArrowLeft size={15}/> Volver a pallets</button><button type="button" className="primary-button" onClick={()=>void confirmReceipt()} disabled={saving||lines.some(line=>line.pallets.some(p=>num(p.counted_quantity)>num(p.expected_quantity)))}><Check size={16}/> {saving?'Confirmando…':totalCounted<totalExpected?'Confirmar recepción parcial':'Confirmar recepción'}</button></div>
+   <div className="receiving-actions"><button type="button" className="secondary-button" onClick={()=>setStep('items')}><ArrowLeft size={15}/> Volver a pallets</button><button type="button" className="primary-button" onClick={()=>void confirmReceipt()} disabled={saving||lines.some(line=>line.pallets.some(p=>num(p.counted_quantity)>num(p.expected_quantity)||p.sscc_verified!==true))||totalCounted<=0}><Check size={16}/> {saving?'Confirmando…':totalCounted<totalExpected?'Confirmar recepción parcial':'Confirmar recepción'}</button></div>
   </div>}
 
   <div className="receiving-footnote"><ShieldCheck size={15}/><span>Los borradores no modifican el inventario. El stock real, los movimientos, los SSCC y la auditoría se registran en una sola transacción al confirmar la recepción.</span></div>
