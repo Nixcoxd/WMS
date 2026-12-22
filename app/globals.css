@@ -502,9 +502,12 @@
 
 
 /* SSCC pallet label: QR left, logistics data right */
-.print-label-body{display:grid;grid-template-columns:31mm minmax(0,1fr);gap:3mm;align-items:center;min-width:0}
+/* QR is rendered declaratively by React, so it is present in the preview and print DOM. */
+.labels-grid{grid-template-columns:repeat(auto-fill,minmax(min(100%,360px),1fr))}
+.product-print-label{display:flex;flex-direction:column;min-width:0}
+.print-label-body{display:grid;grid-template-columns:34mm minmax(0,1fr);gap:3mm;align-items:center;min-width:0;flex:1}
 .print-qr-panel{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2mm;min-width:0}
-.print-qr-svg{display:block;width:29mm;height:29mm;max-width:100%;background:#fff}
+.print-qr-svg{display:block;width:32mm;height:32mm;max-width:100%;background:#fff;shape-rendering:crispEdges}
 .print-qr-panel small{font:700 6.5pt 'DM Sans';letter-spacing:.4px;color:#222}
 .print-label-info{display:grid;gap:2mm;min-width:0}
 .print-label-info .print-product-name{font:800 9pt Manrope;line-height:1.2;min-height:0;overflow-wrap:anywhere}
@@ -513,6 +516,7 @@
 .print-label-info .print-label-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:1.6mm 2.5mm}
 .print-label-info .print-label-grid small{font-size:6pt}
 .print-label-info .print-label-grid b{font-size:7.2pt;line-height:1.15}
+@media(max-width:700px){.labels-grid{grid-template-columns:minmax(0,1fr)}.print-label-body{grid-template-columns:27mm minmax(0,1fr);gap:2.5mm}.print-qr-svg{width:25mm;height:25mm}}
 @media print{
  .labels-grid{grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:5mm!important}
  .product-print-label{min-height:64mm!important;padding:3mm!important}
