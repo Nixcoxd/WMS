@@ -25,3 +25,20 @@ test('existing A4 print settings remain unchanged and location labels retain the
  assert.match(labels,/location-print-label/);
  assert.match(labels,/data-barcode=\{x\.barcode\}/);
 });
+
+test('thermal labels are filtered by code, lot and location and printed one at a time',()=>{
+ assert.match(labels,/codeFilter/);
+ assert.match(labels,/lotFilter/);
+ assert.match(labels,/locationFilter/);
+ assert.match(labels,/Imprimir esta etiqueta/);
+ assert.match(labels,/printTarget===x\.id/);
+ assert.doesNotMatch(labels,/onClick=\{\(\)=>window\.print\(\)\}/);
+ assert.match(styles,/@page wms-label\{size:75mm 50mm;margin:0\}/);
+ assert.match(styles,/\.labels-module \.labels-print-area \.is-print-target/);
+});
+test('pallet label carries the SKU, lot, physical location and SSCC QR',()=>{
+ assert.match(labels,/CÓDIGO \/ SKU/);
+ assert.match(labels,/LOTE/);
+ assert.match(labels,/UBICACIÓN/);
+ assert.match(labels,/<QrCode value=\{x\.sscc\}\/>/);
+});
