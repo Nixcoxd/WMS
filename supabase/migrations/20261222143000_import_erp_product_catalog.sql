@@ -193,6 +193,3 @@ where p.username='NBETANCUR'
       and a.after_data->>'unique_skus'='175'
   )
 limit 1;
-
--- Source conflict intentionally excluded: SKU 8032029 has two distinct ERP descriptions.
--- Resolve with the ERP owner before importing that SKU.
