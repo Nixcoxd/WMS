@@ -114,7 +114,7 @@ export default function Scanner(){
    const devices=await navigator.mediaDevices.enumerateDevices();
    const available=devices.filter(device=>device.kind==='videoinput');
    setCameras(available);
-   const preferred=cameraId||available.find(device=>/back|rear|environment|trasera/i.test(device.label))?.deviceId||available[0]?.deviceId;
+   const preferred=cameraId||available.find(device=>/back|rear|environment|trasera/i.test(device.label))?.deviceId;
    if(!available.length)throw new Error('No se detectó ninguna cámara disponible.');
    if(!video.current)throw new Error('No se pudo preparar la vista de cámara.');
    const Reader=window.ZXingBrowser?.BrowserMultiFormatReader;
@@ -144,7 +144,7 @@ export default function Scanner(){
   const track=streamTrack.current;
   if(!track)return;
   try{
-   await track.applyConstraints({advanced:[{torch:!torchOn} as MediaTrackConstraintSet]});
+   await track.applyConstraints({advanced:[{torch:!torchOn} as unknown as MediaTrackConstraintSet]});
    setTorchOn(value=>!value);
   }catch{setCameraError('La cámara seleccionada no admite control de linterna.');}
  };
