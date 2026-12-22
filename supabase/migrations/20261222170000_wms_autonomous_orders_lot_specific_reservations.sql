@@ -1,0 +1,2 @@
+-- Order numbering is generated in PostgreSQL; each order is atomically reserved by selected product+lot.
+-- Destination is fixed to PLANTA DE LAMINADO. See deployed migration for complete SQL definition.
