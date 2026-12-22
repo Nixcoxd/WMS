@@ -22,8 +22,8 @@ function validRut(value:string){
 function formatRut(value:string){
  const clean=normalizeRut(value);return clean.length>1?clean.slice(0,-1)+'-'+clean.slice(-1):value;
 }
-function newLine(warehouseLocations:Row[]):Line{
- return {key:makeKey(),product_id:'',expected_quantity:'',net_kg:'0',gross_kg:'0',manufactured_on:'',expires_on:'',split_count:'1',pallets:[{key:makeKey(),expected_quantity:'',counted_quantity:'0',location_id:warehouseLocations[0]?.id||'',net_kg:'0',gross_kg:'0',sscc_verified:false}]};
+function newLine():Line{
+ return {key:makeKey(),product_id:'',expected_quantity:'',net_kg:'0',gross_kg:'0',manufactured_on:'',expires_on:'',split_count:'1',pallets:[{key:makeKey(),expected_quantity:'',counted_quantity:'0',location_id:'',net_kg:'0',gross_kg:'0',sscc_verified:false}]};
 }
 function responseError(data:Row,fallback:string){return data?.error||data?.message||fallback;}
 export default function Receiving(){
@@ -86,7 +86,7 @@ export default function Receiving(){
   setSaving(true);
   try{
    const data=await post({action:'create_order',supplier_rut:formatRut(rut),supplier_name:supplierName.trim(),destination_company:company,document_type:documentType,document_number:documentNumber.trim(),warehouse_id:warehouseId,notes});
-   setReceipt(data);setRut(formatRut(rut));setStep('items');setLines([newLine(locations.filter(l=>l.warehouse_id===warehouseId))]);
+   setReceipt(data);setRut(formatRut(rut));setStep('items');setLines([newLine()]);
    setSuppliers(current=>{const exists=current.some(s=>normalizeRut(String(s.rut))===normalizeRut(rut));return exists?current.map(s=>normalizeRut(String(s.rut))===normalizeRut(rut)?{...s,name:supplierName.trim()}:s):[...current,{id:data.supplier_id,rut:data.supplier_rut,name:data.supplier_name,active:true}];});
    await loadDrafts();
   }catch(e){setError(e instanceof Error?e.message:'No se pudo crear la orden de ingreso.');}
@@ -102,7 +102,7 @@ export default function Receiving(){
    if(!r.ok||!Array.isArray(d)||!d[0])throw new Error(responseError(d,'No se pudo abrir la orden.'));
    const x=d[0];setReceipt(x);setRut(x.supplier_rut||'');setSupplierName(x.supplier_name||'');setCompany(x.destination_company||'LO_INFANTE');setDocumentType(x.document_type||'FACTURA');setDocumentNumber(x.document_number||'');setWarehouseId(x.warehouse_id||'');setNotes(x.notes||'');
    const itemRows=Array.isArray(x.wms_receipt_items)?x.wms_receipt_items:[];
-   setLines(itemRows.map((item:Row)=>({key:makeKey(),product_id:item.product_id,expected_quantity:String(item.expected_quantity),net_kg:String(item.net_kg||0),gross_kg:String(item.gross_kg||0),manufactured_on:item.manufactured_on||'',expires_on:item.expires_on||'',split_count:String(item.wms_receipt_pallets?.length||1),pallets:(item.wms_receipt_pallets||[]).map((p:Row)=>({key:makeKey(),id:p.id,sscc:p.sscc,expected_quantity:String(p.expected_quantity),counted_quantity:String(p.counted_quantity??0),location_id:p.location_id,net_kg:String(p.net_kg||0),gross_kg:String(p.gross_kg||0),status:p.status,sscc_verified:p.sscc_verified===true}))})));
+   setLines(itemRows.map((item:Row)=>({key:makeKey(),product_id:item.product_id,expected_quantity:String(item.expected_quantity),net_kg:String(item.net_kg||0),gross_kg:String(item.gross_kg||0),manufactured_on:item.manufactured_on||'',expires_on:item.expires_on||'',split_count:String(item.wms_receipt_pallets?.length||1),pallets:(item.wms_receipt_pallets||[]).map((p:Row)=>({key:makeKey(),id:p.id,sscc:p.sscc,expected_quantity:String(p.expected_quantity),counted_quantity:String(p.counted_quantity??0),location_id:p.location_id||null,net_kg:String(p.net_kg||0),gross_kg:String(p.gross_kg||0),status:p.status,sscc_verified:p.sscc_verified===true}))})));
    setStep(itemRows.length?'verify':'items');
   }catch(e){setError(e instanceof Error?e.message:'No se pudo abrir la recepción.');}
   finally{setSaving(false);}
@@ -115,14 +115,14 @@ export default function Receiving(){
   let remaining=quantity;
   const palletRows=Array.from({length:count},(_,i)=>{
    const q=i===count-1?Number(remaining.toFixed(3)):base;remaining=Number((remaining-q).toFixed(3));
-   return {key:makeKey(),expected_quantity:String(q),counted_quantity:'0',location_id:availableLocations[0]?.id||'',net_kg:String(num(line.net_kg)*q/quantity),gross_kg:String(num(line.gross_kg)*q/quantity),sscc_verified:false};
+   return {key:makeKey(),expected_quantity:String(q),counted_quantity:'0',location_id:'',net_kg:String(num(line.net_kg)*q/quantity),gross_kg:String(num(line.gross_kg)*q/quantity),sscc_verified:false};
   });
   updateLine(line.key,{pallets:palletRows});setError('');
  };
  const addPallet=(line:Line)=>{
   const assigned=line.pallets.reduce((sum,p)=>sum+num(p.expected_quantity),0);
   const remaining=Math.max(0,num(line.expected_quantity)-assigned);
-  updateLine(line.key,{pallets:[...line.pallets,{key:makeKey(),expected_quantity:String(remaining),counted_quantity:'0',location_id:availableLocations[0]?.id||'',net_kg:'0',gross_kg:'0',sscc_verified:false}]});
+  updateLine(line.key,{pallets:[...line.pallets,{key:makeKey(),expected_quantity:String(remaining),counted_quantity:'0',location_id:'',net_kg:'0',gross_kg:'0',sscc_verified:false}]});
  };
  const removePallet=(line:Line,key:string)=>{
   if(line.pallets.length<=1)return;
@@ -140,14 +140,14 @@ export default function Receiving(){
    if(!line.pallets.length){setError('Cada artículo debe tener al menos un pallet.');return;}
    const planned=line.pallets.reduce((sum,p)=>sum+num(p.expected_quantity),0);
    if(Math.abs(planned-num(line.expected_quantity))>0.001){setError('La suma de cantidades planificadas en los pallets debe coincidir con la factura para '+(products.find(p=>p.id===line.product_id)?.sku||'el artículo')+'.');return;}
-   if(line.pallets.some(p=>!p.location_id||num(p.expected_quantity)<=0)){setError('Cada pallet debe tener cantidad planificada y ubicación.');return;}
+   if(line.pallets.some(p=>num(p.expected_quantity)<=0)){setError('Cada pallet debe tener cantidad planificada y ubicación.');return;}
   }
   setSaving(true);
   try{
-   const payload=lines.map(line=>({product_id:line.product_id,expected_quantity:num(line.expected_quantity),net_kg:num(line.net_kg),gross_kg:num(line.gross_kg),manufactured_on:line.manufactured_on||null,expires_on:line.expires_on||null,pallets:line.pallets.map(p=>({expected_quantity:num(p.expected_quantity),counted_quantity:0,location_id:p.location_id,net_kg:num(line.expected_quantity)>0?num(line.net_kg)*num(p.expected_quantity)/num(line.expected_quantity):0,gross_kg:num(line.expected_quantity)>0?num(line.gross_kg)*num(p.expected_quantity)/num(line.expected_quantity):0}))}));
+   const payload=lines.map(line=>({product_id:line.product_id,expected_quantity:num(line.expected_quantity),net_kg:num(line.net_kg),gross_kg:num(line.gross_kg),manufactured_on:line.manufactured_on||null,expires_on:line.expires_on||null,pallets:line.pallets.map(p=>({expected_quantity:num(p.expected_quantity),counted_quantity:0,location_id:p.location_id||null,net_kg:num(line.expected_quantity)>0?num(line.net_kg)*num(p.expected_quantity)/num(line.expected_quantity):0,gross_kg:num(line.expected_quantity)>0?num(line.gross_kg)*num(p.expected_quantity)/num(line.expected_quantity):0}))}));
    const data=await post({action:'save_plan',receipt_id:receipt.id,lines:payload});
    const saved=(data?.items||[]).map((item:Row,index:number)=>({...lines[index],product_id:item.product_id,pallets:(item.pallets||[]).map((p:Row,pIndex:number)=>({...lines[index].pallets[pIndex],id:p.id,sscc:p.sscc,expected_quantity:String(p.expected_quantity),counted_quantity:String(p.counted_quantity),location_id:p.location_id,status:p.status,sscc_verified:p.sscc_verified===true}))}));
-   setLines(saved);setStep('verify');setSuccess('Planificación guardada. Se generó un SSCC interno único para cada pallet.');await loadDrafts();
+   setLines(saved);setStep('verify');setSuccess('Planificación guardada. Se asignó una ubicación libre automáticamente cuando no elegiste una manualmente y se generó un SSCC interno único para cada pallet.');await loadDrafts();
   }catch(e){setError(e instanceof Error?e.message:'No se pudo guardar la planificación.');}
   finally{setSaving(false);}
  };
@@ -224,12 +224,12 @@ export default function Receiving(){
       <label>Fecha de vencimiento<input type="date" value={line.expires_on} onChange={e=>updateLine(line.key,{expires_on:e.target.value})}/></label>
      </div>
      <div className="receiving-pallet-builder"><div><b>Distribución de pallets</b><span>Planificado: {money(palletExpected)} / {money(num(line.expected_quantity))} unidades</span></div><div className="receiving-split-control"><label>N° de pallets<input type="number" min="1" max="100" value={line.split_count} onChange={e=>updateLine(line.key,{split_count:e.target.value})}/></label><button type="button" className="secondary-button" onClick={()=>splitLine(line)}><Boxes size={14}/> Distribuir cantidad</button><button type="button" className="secondary-button" onClick={()=>addPallet(line)}><Plus size={14}/> Agregar pallet</button></div>
-      {line.pallets.map((p,pIndex)=><div className="receiving-pallet-row" key={p.key}><div className="receiving-pallet-number"><Package size={15}/><b>Pallet {pIndex+1}</b>{p.sscc&&<small>{p.sscc}</small>}</div><label>Cantidad planificada<input type="number" min="0.001" step="0.001" value={p.expected_quantity} onChange={e=>updatePallet(line.key,p.key,{expected_quantity:e.target.value})}/></label><label>Ubicación<select value={p.location_id} onChange={e=>updatePallet(line.key,p.key,{location_id:e.target.value})}><option value="">Selecciona ubicación</option>{availableLocations.map(l=><option key={l.id} value={l.id}>{l.code}</option>)}</select></label>{line.pallets.length>1&&<button type="button" className="receiving-remove-icon" aria-label="Quitar pallet" onClick={()=>removePallet(line,p.key)}><Trash2 size={15}/></button>}</div>)}
+      {line.pallets.map((p,pIndex)=><div className="receiving-pallet-row" key={p.key}><div className="receiving-pallet-number"><Package size={15}/><b>Pallet {pIndex+1}</b>{p.sscc&&<small>{p.sscc}</small>}</div><label>Cantidad planificada<input type="number" min="0.001" step="0.001" value={p.expected_quantity} onChange={e=>updatePallet(line.key,p.key,{expected_quantity:e.target.value})}/></label><label>Ubicación<select value={p.location_id} onChange={e=>updatePallet(line.key,p.key,{location_id:e.target.value})}><option value="">Automática — elegir ubicación libre al guardar</option>{availableLocations.map(l=><option key={l.id} value={l.id}>{l.code}</option>)}</select></label>{line.pallets.length>1&&<button type="button" className="receiving-remove-icon" aria-label="Quitar pallet" onClick={()=>removePallet(line,p.key)}><Trash2 size={15}/></button>}</div>)}
       {Math.abs(palletExpected-num(line.expected_quantity))>0.001&&<div className="receiving-inline-warning"><AlertTriangle size={14}/> La distribución de pallets debe sumar exactamente la cantidad de la factura.</div>}
      </div>
     </article>;
    })}</div>
-   <div className="receiving-lines-footer"><button type="button" className="secondary-button" onClick={()=>setLines(v=>[...v,newLine(availableLocations)])}><Plus size={15}/> Agregar otro código de artículo</button><div><span>Total documento: <b>{money(totalExpected)} unidades</b></span><span>{lines.length} artículos · {totalPallets} pallets</span></div></div>
+   <div className="receiving-lines-footer"><button type="button" className="secondary-button" onClick={()=>setLines(v=>[...v,newLine()])}><Plus size={15}/> Agregar otro código de artículo</button><div><span>Total documento: <b>{money(totalExpected)} unidades</b></span><span>{lines.length} artículos · {totalPallets} pallets</span></div></div>
    <div className="receiving-actions"><button type="button" className="secondary-button" onClick={cancelCurrent}><ArrowLeft size={15}/> Cancelar edición</button><button type="button" className="primary-button" onClick={()=>void savePlan()} disabled={saving||busy}><Save size={15}/> {saving?'Guardando…':'Guardar pallets y generar SSCC'}</button></div>
   </div>}
 
