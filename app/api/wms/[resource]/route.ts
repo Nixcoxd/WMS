@@ -106,6 +106,12 @@ export async function POST(req:NextRequest,ctx:{params:Promise<{resource:string}
    await auditAdmin(c.url,h,c.userId,'user.create',authUser.id,null,{username,display_name:displayName,role,active:true,permissions});
    return NextResponse.json({ok:true,id:authUser.id,username},{status:201});
   }
+  if(resource==='orders'&&body.action==='cancel'){
+   if(!c.profile.permissions?.['orders.cancel']&&!isMainAdmin(c))return NextResponse.json({error:'No tienes permiso para cancelar pedidos.'},{status:403});
+   const result=await fetch(new URL('/rest/v1/rpc/wms_cancel_order',c.url),{method:'POST',headers:c.headers,body:JSON.stringify({oid:body.order_id}),cache:'no-store'});
+   const payload=await result.json().catch(()=>null);
+   return NextResponse.json({ok:result.ok,data:payload,error:result.ok?undefined:(payload?.message||'No se pudo cancelar el pedido')},{status:result.status});
+  }
   const required=writePermissions[resource];
   if(!required||(!isMainAdmin(c)&&c.profile.permissions?.[required]!==true))return NextResponse.json({error:'No tienes permiso para realizar esta operación.'},{status:403});
   if(resource==='receipts'&&typeof body.action==='string'){
