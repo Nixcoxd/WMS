@@ -11,7 +11,7 @@ const tables:Record<string,string>={
  suppliers:'wms_suppliers?select=id,rut,name,active&active=eq.true&order=name.asc&limit=500',
  movements:'wms_movements?select=*,wms_products(sku,description)&order=created_at.desc&limit=200',
  counts:'wms_cycle_counts?select=*,wms_warehouses(code,name)&order=created_at.desc&limit=100',
- orders:'wms_orders?select=*,wms_order_lines(*)&order=created_at.desc&limit=100',
+ orders:'wms_orders?select=*,wms_warehouses(code,name),wms_order_lines(*,wms_products(sku,description))&order=created_at.desc&limit=100',
  dispatches:'wms_dispatches?select=*&order=dispatched_at.desc&limit=100',
  logistic_units:'wms_logistic_units?select=*&order=created_at.desc&limit=200',
  users:'wms_profiles?select=id,username,display_name,role,active,permissions,created_at&order=username.asc',
@@ -124,7 +124,7 @@ export async function POST(req:NextRequest,ctx:{params:Promise<{resource:string}
    locations:{fn:'wms_create_location',args:{w:body.warehouse_id,c:body.code}},
    receipts:{fn:'wms_receive_goods',args:{r:body.receipt_no,w:body.warehouse_id,lines:body.lines,ref:body.reference??null}},
    movements:{fn:'wms_transfer_stock',args:{i:body.inventory_id,tw:body.to_warehouse_id,tl:body.to_location_id,q:body.quantity,idem:body.idempotency_key}},
-   orders:{fn:'wms_reserve_stock_for_warehouse',args:{no:body.order_no,cust:body.customer,w:body.warehouse_id,notes:body.notes??null,lines:body.lines,idem:body.idempotency_key}},
+   orders:{fn:'wms_create_order_with_reservations',args:{cust:body.customer,w:body.warehouse_id,notes:body.notes??null,lines:body.lines,idem:body.idempotency_key}},
    counts:{fn:'wms_create_cycle_count',args:{no:body.count_no,w:body.warehouse_id}},
    dispatches:{fn:'wms_dispatch_order',args:{oid:body.order_id,dno:body.dispatch_no,guide:body.guide_no}},
    logistic_units:{fn:'wms_create_logistic_unit',args:{code:body.sscc,scheme:'INTERNAL'}}
