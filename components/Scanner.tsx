@@ -10,7 +10,7 @@ type CameraControl={stop:()=>void};
 
 const s=(v:unknown)=>String(v??'');
 const one=(v:unknown):Row=>Array.isArray(v)?(v[0] as Row||{}):(v as Row||{});
-export default function Scanner(){
+export default function Scanner({onScan}:{onScan?:(code:string)=>void}={}){
  const [inventory,setInventory]=useState<Row[]>([]);
  const [locations,setLocations]=useState<Row[]>([]);
  const [products,setProducts]=useState<Row[]>([]);
@@ -88,7 +88,8 @@ export default function Scanner(){
   lastRead.current={value:normalized,at:now};
   if(typeof navigator!=='undefined'&&'vibrate' in navigator)navigator.vibrate?.(70);
   search(normalized);
- },[search]);
+  onScan?.(normalized);
+ },[search,onScan]);
 
  const startCamera=useCallback(async(requestedCameraId?:string)=>{
   if(cameraBusy||cameraControl.current)return;
