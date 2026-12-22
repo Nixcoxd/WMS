@@ -89,7 +89,6 @@ export async function POST(req:NextRequest){
    if(!location){errors.push(`Fila ${i+1}: ubicación ${clean(x.location)} no existe en ${clean(warehouse.name)}. Créala primero en Maestros y ubicaciones.`);continue;}}
    let product=productMap.get(clean(x.sku));
    if(!product){const id=await rpc(c.url,c.headers,'wms_create_product',{s:clean(x.sku),d:clean(x.description),n:x.net_kg_per_unit??null,g:x.gross_kg_per_unit??null,u:x.units_per_package??null,c:x.package_code??null});product={id,sku:clean(x.sku),description:clean(x.description),info1:null,info2:null};productMap.set(clean(x.sku),product);}
-   const explicitSscc=clean(x.sscc).toUpperCase();
    prepared.push({...x,product_id:product.id,location_id:location?.id??null,catalog_only:Number(x.quantity)===0});
   }
   if(errors.length)return NextResponse.json({error:'No se inició la importación. Corrige las filas indicadas.',details:errors.slice(0,100),totalErrors:errors.length},{status:400});
