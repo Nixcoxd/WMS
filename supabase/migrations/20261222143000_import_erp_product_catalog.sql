@@ -1,7 +1,7 @@
 -- ERP product catalog seed for WMS Ranchillo.
 -- SKU values are stored as TEXT. Import is idempotent and never overwrites existing descriptions.
 -- Source: ERP table supplied by the user in the execution request.
-insert into public.wms_products (sku, description, active)
+insert into public.wms_products (sku, description)
 values
 ('1020016','DESLAMI CABRA BOL. 1X8KG'),
 ('8004001','ESTUCHE SNACK PJACK-CABRA-SALM 10X130G HUILCO'),
