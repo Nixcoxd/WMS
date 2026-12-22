@@ -22,12 +22,18 @@ async function rpc(url:string,headers:Record<string,string>,name:string,args:Row
 const clean=(v:unknown)=>String(v??'').trim();
 export async function GET(req:NextRequest){
  try{const c=await session(req);
-  const [w,l]=await Promise.all([
-   fetch(new URL('/rest/v1/wms_warehouses?select=id,code,name,active&active=eq.true&order=code.asc',c.url),{headers:c.headers,cache:'no-store'}),
-   fetch(new URL('/rest/v1/wms_locations?select=id,code,warehouse_id,active&active=eq.true&order=code.asc',c.url),{headers:c.headers,cache:'no-store'})
-  ]);
-  if(!w.ok||!l.ok)throw new Error('No se pudieron cargar almacenes y ubicaciones');
-  return NextResponse.json({warehouses:await w.json(),locations:await l.json()});
+  const w=await fetch(new URL('/rest/v1/wms_warehouses?select=id,code,name,active&active=eq.true&order=code.asc',c.url),{headers:c.headers,cache:'no-store'});
+  if(!w.ok)throw new Error('No se pudieron cargar los almacenes');
+  const warehouses=await w.json() as Row[];
+  // PostgREST limits responses to 1,000 rows by default. Load locations per
+  // warehouse so a combined multi-warehouse list can never be silently truncated.
+  const locationResults=await Promise.all(warehouses.map(async warehouse=>{
+   const response=await fetch(new URL('/rest/v1/wms_locations?select=id,code,warehouse_id,active&warehouse_id=eq.'+encodeURIComponent(String(warehouse.id))+'&active=eq.true&order=code.asc',c.url),{headers:{...c.headers,Prefer:'count=exact',Range:'0-999'},cache:'no-store'});
+   if(!response.ok)throw new Error('No se pudieron cargar las ubicaciones del almacén '+clean(warehouse.name));
+   return await response.json() as Row[];
+  }));
+  const locations=locationResults.flat();
+  return NextResponse.json({warehouses,locations});
  }catch(e){return NextResponse.json({error:e instanceof Error?e.message:'Error interno'},{status:401})}
 }
 export async function POST(req:NextRequest){
