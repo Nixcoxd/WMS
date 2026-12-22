@@ -108,8 +108,10 @@ export async function POST(req:NextRequest,ctx:{params:Promise<{resource:string}
    return NextResponse.json({ok:true,id:authUser.id,username},{status:201});
   }
   if(resource==='orders'&&['start_picking','save_picking','confirm_dispatch'].includes(body.action)){
-   const requiredPermission=body.action==='start_picking'?'picking.prepare':body.action==='save_picking'?'picking.confirm':'dispatches.confirm';
-   if(!isMainAdmin(c)&&c.profile.permissions?.[requiredPermission]!==true)return NextResponse.json({error:'No tienes permiso para esta etapa del picking o despacho.'},{status:403});
+   const allowed=body.action==='start_picking'
+    ?(c.profile.permissions?.['picking.prepare']===true||c.profile.permissions?.['dispatches.confirm']===true)
+    :c.profile.permissions?.[body.action==='save_picking'?'picking.confirm':'dispatches.confirm']===true;
+   if(!isMainAdmin(c)&&!allowed)return NextResponse.json({error:'No tienes permiso para esta etapa del picking o despacho.'},{status:403});
    const rpc=body.action==='start_picking'
     ?{fn:'wms_start_order_picking',args:{p_order_id:body.order_id}}
     :body.action==='save_picking'
