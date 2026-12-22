@@ -27,8 +27,8 @@ test('picking cannot decrement stock; dispatch alone decrements picked and relea
  const dispatch=migration.slice(migration.indexOf('create or replace function public.wms_confirm_order_dispatch'));
  assert.match(dispatch,/total_units=total_units-v_alloc\.picked_quantity/i);
  assert.match(dispatch,/reserved_units=reserved_units-v_alloc\.reserved_quantity/i);
- assert.match(dispatch,/movement_type='dispatch'/i);
- assert.match(dispatch,/movement_type='release'/i);
+ assert.match(dispatch,/values\('dispatch'/i);
+ assert.match(dispatch,/values\('release'/i);
 });
 test('final dispatch is locked, idempotent and stores immutable requested and delivered snapshots',()=>{
  assert.match(migration,/where id=p_order_id for update/i);
