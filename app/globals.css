@@ -499,3 +499,25 @@
 .picking-scanner{border:1px solid var(--border,#dce2e7);border-radius:10px;padding:10px}.picking-scanner summary{cursor:pointer;font-weight:700;font-size:13px}
 .picking-scanner .scanner-module{margin-top:12px}.guide-pending-label{font-size:10px;color:var(--muted,#66727c);max-width:150px}
 @media(max-width:640px){.order-picking-backdrop{padding:0}.order-picking-modal{max-height:100dvh;border-radius:0;padding:15px}.order-picking-summary{grid-template-columns:repeat(2,minmax(0,1fr))}.picking-input-grid{grid-template-columns:1fr}.order-picking-line-head{align-items:flex-start}.order-picking-footer{bottom:-15px}.order-row-actions{align-items:stretch}.order-row-actions button{width:100%;justify-content:center}}
+
+
+/* SSCC pallet label: QR left, logistics data right */
+.print-label-body{display:grid;grid-template-columns:31mm minmax(0,1fr);gap:3mm;align-items:center;min-width:0}
+.print-qr-panel{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2mm;min-width:0}
+.print-qr-svg{display:block;width:29mm;height:29mm;max-width:100%;background:#fff}
+.print-qr-panel small{font:700 6.5pt 'DM Sans';letter-spacing:.4px;color:#222}
+.print-label-info{display:grid;gap:2mm;min-width:0}
+.print-label-info .print-product-name{font:800 9pt Manrope;line-height:1.2;min-height:0;overflow-wrap:anywhere}
+.print-label-info .print-sscc{padding:1.2mm 0;gap:2mm}
+.print-label-info .print-sscc b{font:900 9pt Manrope;overflow-wrap:anywhere}
+.print-label-info .print-label-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:1.6mm 2.5mm}
+.print-label-info .print-label-grid small{font-size:6pt}
+.print-label-info .print-label-grid b{font-size:7.2pt;line-height:1.15}
+@media print{
+ .labels-grid{grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:5mm!important}
+ .product-print-label{min-height:64mm!important;padding:3mm!important}
+ .print-label-body{grid-template-columns:29mm minmax(0,1fr)!important;gap:3mm!important}
+ .print-qr-svg{width:27mm!important;height:27mm!important}
+ .print-label-info .print-label-grid{gap:1.3mm 2mm!important}
+ .print-label-info .print-label-grid b{font-size:6.8pt!important}
+}
