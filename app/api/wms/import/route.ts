@@ -50,8 +50,8 @@ export async function POST(req:NextRequest){
    if(Number(x.quantity)>0&&(!clean(x.lot)||!clean(x.location)))errors.push(`Fila ${n}: Lote y Ubicación son obligatorios cuando hay stock físico.`);
    const blocked=Number(x.committed||0)+Number(x.reserve_stock||0);if(Number(x.committed||0)<0||Number(x.reserve_stock||0)<0||blocked>Number(x.quantity||0))errors.push(`Fila ${n}: Comprometido + Stock Reserva no pueden superar Stock Físico.`);
    if(Number(x.net_kg||0)<0||Number(x.gross_kg||0)<0)errors.push(`Fila ${n}: los pesos no pueden ser negativos.`);
-   if(x.sscc){const code=clean(x.sscc).toUpperCase();if(!(/^INT-[A-Z0-9-]{4,60}$/.test(code)||/^\\d{1,32}$/.test(code)))errors.push(`Fila ${n}: el identificador debe ser INT- o un LPN histórico numérico; no se transforma en GS1.`);if(fileSsccs.has(code))errors.push(`Fila ${n}: el identificador ${code} está repetido. Cada pallet requiere un identificador único.`);fileSsccs.add(code);}
-   if(x.parent_sscc&& !(/^INT-[A-Z0-9-]{4,60}$/.test(clean(x.parent_sscc).toUpperCase())||/^\\d{1,32}$/.test(clean(x.parent_sscc))))errors.push(`Fila ${n}: SSCC Padre debe ser INT- o un LPN histórico numérico.`);
+   if(x.sscc){const code=clean(x.sscc).toUpperCase();if(!validLogisticCode(code))errors.push(`Fila ${n}: el identificador debe ser INT- o un LPN histórico numérico; no se transforma en GS1.`);if(fileSsccs.has(code))errors.push(`Fila ${n}: el identificador ${code} está repetido. Cada pallet requiere un identificador único.`);fileSsccs.add(code);}
+   if(x.parent_sscc&& !validLogisticCode(clean(x.parent_sscc).toUpperCase()))errors.push(`Fila ${n}: SSCC Padre debe ser INT- o un LPN histórico numérico.`);
    if(x.available!==undefined&&x.available!==''&&Number(x.available)!==Number(x.quantity||0)-Number(x.committed||0)-Number(x.reserve_stock||0))errors.push(`Fila ${n}: Disponible debe ser igual a Stock Físico menos Comprometido y Stock Reserva.`);
   }
   if(errors.length)return NextResponse.json({error:'Hay filas que requieren corrección.',details:errors.slice(0,100),totalErrors:errors.length},{status:400});
