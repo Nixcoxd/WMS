@@ -7,16 +7,16 @@ const tables:Record<string,string>={
  products:'wms_products?select=*&order=created_at.desc&limit=200',
  warehouses:'wms_warehouses?select=*&order=code.asc',
  locations:'wms_locations?select=*,wms_warehouses(code,name)&order=code.asc&limit=2000',
- receipts:'wms_receipts?select=*,wms_warehouses(code,name),wms_suppliers(rut,name),creator:wms_profiles!wms_receipts_created_by_fkey(username,display_name),receiver:wms_profiles!wms_receipts_received_by_fkey(username,display_name),wms_receipt_items(id,expected_quantity,product_id,wms_products(sku,description),wms_receipt_pallets(id,sscc,expected_quantity,counted_quantity,status,location_id,wms_locations(code)))&order=created_at.desc&limit=100',
+ receipts:'wms_receipts?select=*,wms_warehouses(code,name),wms_suppliers(rut,name),created_by,received_by,wms_receipt_items(id,expected_quantity,product_id,wms_products(sku,description),wms_receipt_pallets(id,sscc,expected_quantity,counted_quantity,status,location_id,wms_locations(code)))&order=created_at.desc&limit=100',
  suppliers:'wms_suppliers?select=id,rut,name,active&active=eq.true&order=name.asc&limit=500',
- movements:'wms_movements?select=movement_no,movement_type,quantity,lot,reference_type,reference_id,notes,created_at,wms_products(sku,description),from_warehouse:wms_warehouses!wms_movements_from_warehouse_id_fkey(code,name),from_location:wms_locations!wms_movements_from_location_id_fkey(code),to_warehouse:wms_warehouses!wms_movements_to_warehouse_id_fkey(code,name),to_location:wms_locations!wms_movements_to_location_id_fkey(code),wms_profiles!wms_movements_performed_by_fkey(username,display_name),wms_inventory(wms_logistic_units(sscc))&order=created_at.desc&limit=500',
- counts:'wms_cycle_counts?select=*,wms_warehouses(code,name),creator:wms_profiles!wms_cycle_counts_created_by_fkey(username,display_name),counter:wms_profiles!wms_cycle_counts_counted_by_fkey(username,display_name)&order=created_at.desc&limit=100',
- orders:'wms_orders?select=*,wms_warehouses(code,name),wms_profiles!wms_orders_created_by_fkey(username,display_name),wms_order_lines(*,wms_products(sku,description),wms_order_picking_allocations(*,wms_inventory(lot,wms_locations(code),wms_logistic_units(sscc)))),wms_dispatch_guides(*)&order=created_at.desc&limit=100',
- dispatch_guides:'wms_dispatch_guides?select=*,wms_profiles!wms_dispatch_guides_created_by_fkey(username,display_name),wms_profiles!wms_dispatch_guides_dispatched_by_fkey(username,display_name)&order=created_at.desc&limit=200',
+ movements:'wms_movements?select=movement_no,movement_type,quantity,lot,reference_type,reference_id,notes,created_at,wms_products(sku,description),from_warehouse:wms_warehouses!wms_movements_from_warehouse_id_fkey(code,name),from_location:wms_locations!wms_movements_from_location_id_fkey(code),to_warehouse:wms_warehouses!wms_movements_to_warehouse_id_fkey(code,name),to_location:wms_locations!wms_movements_to_location_id_fkey(code),performed_by,wms_inventory(wms_logistic_units(sscc))&order=created_at.desc&limit=500',
+ counts:'wms_cycle_counts?select=*,wms_warehouses(code,name),created_by,counted_by&order=created_at.desc&limit=100',
+ orders:'wms_orders?select=*,wms_warehouses(code,name),created_by,wms_order_lines(*,wms_products(sku,description),wms_order_picking_allocations(*,wms_inventory(lot,wms_locations(code),wms_logistic_units(sscc)))),wms_dispatch_guides(*)&order=created_at.desc&limit=100',
+ dispatch_guides:'wms_dispatch_guides?select=*&order=created_at.desc&limit=200',
  dispatches:'wms_orders?select=*,wms_warehouses(code,name),wms_profiles!wms_orders_created_by_fkey(username,display_name),wms_order_lines(*,wms_products(sku,description)),wms_dispatch_guides(*)&order=created_at.desc&limit=200',
  logistic_units:'wms_logistic_units?select=*&order=created_at.desc&limit=200',
  users:'wms_profiles?select=id,username,display_name,role,active,permissions,created_at&order=username.asc',
- audit:'wms_audit_logs?select=id,action,entity,entity_id,before_data,after_data,created_at,actor:wms_profiles!wms_audit_logs_actor_id_fkey(username,display_name)&order=created_at.desc&limit=200'
+ audit:'wms_audit_logs?select=id,action,entity,entity_id,before_data,after_data,created_at,actor:actor_id&order=created_at.desc&limit=200'
 };
 const readPermissions:Record<string,string[]>={inventory:['inventory.view','picking.view','picking.prepare','picking.confirm'],products:['inventory.view','products.view','products.create','orders.create','receipts.create','picking.prepare'],warehouses:['locations.view','locations.create','orders.create','receipts.create'],locations:['locations.view','locations.create','receipts.create','picking.prepare','picking.confirm'],receipts:['receipts.view','receipts.create'],suppliers:['receipts.view','receipts.create'],movements:['movements.view','movements.transfer'],counts:['counts.view','counts.create'],orders:['orders.view','orders.create'],dispatches:['dispatches.view','dispatches.confirm'],dispatch_guides:['orders.view','orders.create','dispatches.view','dispatches.confirm'],logistic_units:['logistic_units.view','logistic_units.create'],audit:['audit.view']};
 const writePermissions:Record<string,string>={products:'products.create',locations:'locations.create',receipts:'receipts.create',movements:'movements.transfer',counts:'counts.create',orders:'orders.create',dispatches:'dispatches.confirm',logistic_units:'logistic_units.create'};
@@ -61,6 +61,19 @@ async function auditAdmin(url:string,headers:Record<string,string>,actor:string,
  const r=await fetch(new URL('/rest/v1/wms_audit_logs',url),{method:'POST',headers:{...headers,Prefer:'return=minimal'},body:JSON.stringify({actor_id:actor,action,entity:'user',entity_id:entityId,before_data:before,after_data:after}),cache:'no-store'});
  if(!r.ok)throw new Error('El cambio se guardó, pero no se pudo registrar su auditoría. Revisa el registro antes de repetir la operación.');
 }
+async function attachStaff(url:string,rows:Record<string,unknown>[],fields:string[],headers:Record<string,string>){
+ const ids=Array.from(new Set(rows.flatMap(row=>fields.map(field=>row[field]).filter((value):value is string=>typeof value==='string'&&/^[0-9a-f-]{36}$/i.test(value)))));
+ if(!ids.length)return rows;
+ const key=process.env.SUPABASE_SERVICE_ROLE_KEY;
+ if(!key)return rows;
+ const privileged={apikey:key,Authorization:`Bearer ${key}`};
+ const query=ids.map(id=>encodeURIComponent(id)).join(',');
+ const response=await fetch(new URL('/rest/v1/wms_profiles?select=id,username,display_name&id=in.('+query+')',url),{headers:privileged,cache:'no-store'});
+ if(!response.ok)return rows;
+ const profiles=await response.json() as {id:string;username:string;display_name:string}[];
+ const byId=new Map(profiles.map(profile=>[profile.id,profile]));
+ return rows.map(row=>{const next={...row};for(const field of fields){const id=row[field];next[field+'_profile']=typeof id==='string'?byId.get(id)||null:null;}return next;});
+}
 export async function GET(req:NextRequest,ctx:{params:Promise<{resource:string}>}){
  try{
   const {resource}=await ctx.params;const c=await client(req);
@@ -76,7 +89,7 @@ export async function GET(req:NextRequest,ctx:{params:Promise<{resource:string}>
   const required=readPermissions[resource]||[];
   if(!isMainAdmin(c)&&required.length&&!required.some(k=>c.profile.permissions?.[k]===true))return NextResponse.json({error:'No tienes permiso para consultar este módulo.'},{status:403});
   const r=await fetch(new URL('/rest/v1/'+path,c.url),{headers:c.headers,cache:'no-store'});
-  const data=await r.json();return NextResponse.json(data,{status:r.status});
+  let data=await r.json();if(r.ok&&Array.isArray(data)){const staffFields:Record<string,string[]>={movements:['performed_by'],orders:['created_by'],dispatches:['created_by'],receipts:['created_by','received_by'],counts:['created_by','counted_by'],dispatch_guides:['created_by','dispatched_by'],audit:['actor_id']};const fields=staffFields[resource]||[];if(fields.length)data=await attachStaff(c.url,data,fields,c.headers);}return NextResponse.json(data,{status:r.status});
  }catch(e){return NextResponse.json({error:e instanceof Error?e.message:'Error interno'},{status:401})}
 }
 export async function POST(req:NextRequest,ctx:{params:Promise<{resource:string}>}){
