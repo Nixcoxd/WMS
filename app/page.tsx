@@ -7,7 +7,7 @@ import Warehouse3D from '@/components/Warehouse3D';
 import Labels from '@/components/Labels';
 import Scanner from '@/components/Scanner';
 import Receiving from '@/components/Receiving';
-import {Activity,ArrowDownToLine,ArrowLeftRight,BarChart3,Boxes,ClipboardCheck,Factory,LayoutDashboard,LogOut,Menu,PackageCheck,ScanBarcode,Search,ShieldCheck,Truck,Users,Warehouse,X,Plus,RefreshCw,Download,FileSpreadsheet} from 'lucide-react';
+import {Activity,CheckCircle2,ArrowDownToLine,ArrowLeftRight,BarChart3,Boxes,ClipboardCheck,Factory,LayoutDashboard,LogOut,Menu,PackageCheck,ScanBarcode,Search,ShieldCheck,Truck,Users,Warehouse,X,Plus,RefreshCw,Download,FileSpreadsheet} from 'lucide-react';
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Row=Record<string,any>;
 const modules=[
