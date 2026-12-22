@@ -2,30 +2,14 @@
 
 import {useCallback,useEffect,useMemo,useRef,useState} from 'react';
 import {ScanBarcode,Search,RefreshCw,Package,AlertTriangle,CheckCircle2,Camera,CameraOff,Flashlight,History,Focus,MapPin,Boxes,LoaderCircle} from 'lucide-react';
+import {BrowserMultiFormatReader} from '@zxing/browser';
 
 type Row=Record<string,unknown>;
 type ScanKind='location'|'pallet'|'product'|'not-found'|'';
 type CameraControl={stop:()=>void};
-type ZXingReader={decodeFromVideoDevice:(deviceId:string|undefined,video:HTMLVideoElement,callback:(result:{getText:()=>string}|undefined,error:unknown)=>void)=>Promise<CameraControl>};
-declare global { interface Window { ZXingBrowser?:{BrowserMultiFormatReader:new()=>ZXingReader} } }
 
 const s=(v:unknown)=>String(v??'');
 const one=(v:unknown):Row=>Array.isArray(v)?(v[0] as Row||{}):(v as Row||{});
-let zxingLoader:Promise<void>|null=null;
-function loadZXing(){
- if(typeof window==='undefined')return Promise.reject(new Error('La cámara requiere un navegador.'));
- if(window.ZXingBrowser)return Promise.resolve();
- if(!zxingLoader)zxingLoader=new Promise<void>((resolve,reject)=>{
-  const script=document.createElement('script');
-  script.src='https://cdn.jsdelivr.net/npm/@zxing/browser@0.1.5/umd/index.min.js';
-  script.async=true;
-  script.onload=()=>window.ZXingBrowser?resolve():reject(new Error('No se pudo inicializar el lector de cámara.'));
-  script.onerror=()=>reject(new Error('No se pudo cargar el motor de lectura. Comprueba tu conexión e inténtalo nuevamente.'));
-  document.head.appendChild(script);
- }).catch((error):never=>{zxingLoader=null;throw error;});
- return zxingLoader;
-}
-
 export default function Scanner(){
  const [inventory,setInventory]=useState<Row[]>([]);
  const [locations,setLocations]=useState<Row[]>([]);
@@ -45,149 +29,4 @@ export default function Scanner(){
  const input=useRef<HTMLInputElement>(null);
  const video=useRef<HTMLVideoElement>(null);
  const cameraControl=useRef<CameraControl|null>(null);
- const lastRead=useRef<{value:string;at:number}>({value:'',at:0});
- const streamTrack=useRef<MediaStreamTrack|null>(null);
-
- const load=useCallback(async()=>{
-  setBusy(true);
-  try{
-   const [a,b,c]=await Promise.all(['/api/wms/inventory','/api/wms/locations','/api/wms/products'].map(async url=>{
-    const r=await fetch(url,{cache:'no-store'});const d=await r.json();
-    if(!r.ok)throw Error(d.error||'No se pudo cargar la información del WMS.');
-    return d;
-   }));
-   setInventory(Array.isArray(a)?a:[]);
-   setLocations(Array.isArray(b)?b:[]);
-   setProducts(Array.isArray(c)?c:[]);
-  }catch(e){setCameraError(e instanceof Error?e.message:'Error de conexión');}
-  finally{setBusy(false);}
- },[]);
-
- useEffect(()=>{void load();},[load]);
-
- const stopCamera=useCallback(()=>{
-  cameraControl.current?.stop();
-  cameraControl.current=null;
-  if(video.current?.srcObject){
-   for(const track of (video.current.srcObject as MediaStream).getTracks())track.stop();
-   video.current.srcObject=null;
-  }
-  streamTrack.current=null;
-  setCameraOn(false);
-  setCameraBusy(false);
-  setTorchOn(false);
- },[]);
-
- useEffect(()=>()=>{cameraControl.current?.stop();if(video.current?.srcObject)for(const track of (video.current.srcObject as MediaStream).getTracks())track.stop();},[]);
-
- const search=useCallback((raw:string)=>{
-  const value=raw.trim().replace(/[\r\n]+/g,'').toUpperCase();
-  if(!value)return;
-  setMessage(value);
-  setCameraError('');
-  let found:ScanKind='not-found';
-  const loc=locations.find(l=>s(l.barcode_value).toUpperCase()===value||s(l.code).toUpperCase()===value);
-  if(loc)found='location';
-  else if(inventory.some(row=>s(one(row.wms_logistic_units).sscc).toUpperCase()===value))found='pallet';
-  else if(products.some(p=>s(p.barcode).toUpperCase()===value||s(p.sku).toUpperCase()===value))found='product';
-  else if(inventory.some(row=>s(one(row.wms_products).sku).toUpperCase()===value))found='product';
-  setKind(found);
-  setHistory(prev=>[{code:value,time:new Date().toLocaleTimeString(),kind:found},...prev.filter(item=>item.code!==value)].slice(0,12));
-  return found;
- },[locations,inventory,products]);
-
- const acceptRead=useCallback((value:string)=>{
-  const normalized=value.trim();
-  if(!normalized)return;
-  const now=Date.now();
-  if(lastRead.current.value===normalized&&now-lastRead.current.at<1400)return;
-  lastRead.current={value:normalized,at:now};
-  search(normalized);
- },[search]);
-
- const startCamera=useCallback(async()=>{
-  if(cameraBusy||cameraOn)return;
-  setCameraBusy(true);setCameraError('');
-  try{
-   if(!navigator.mediaDevices?.getUserMedia)throw new Error('Este navegador no permite acceder a la cámara. Usa HTTPS o un lector USB/Bluetooth.');
-   await loadZXing();
-   const devices=await navigator.mediaDevices.enumerateDevices();
-   const available=devices.filter(device=>device.kind==='videoinput');
-   setCameras(available);
-   const preferred=cameraId||available.find(device=>/back|rear|environment|trasera/i.test(device.label))?.deviceId;
-   if(!available.length)throw new Error('No se detectó ninguna cámara disponible.');
-   if(!video.current)throw new Error('No se pudo preparar la vista de cámara.');
-   const Reader=window.ZXingBrowser?.BrowserMultiFormatReader;
-   if(!Reader)throw new Error('El motor de lectura no está disponible.');
-   const reader=new Reader();
-   const controls=await reader.decodeFromVideoDevice(preferred,video.current,(result)=>{
-    if(result)acceptRead(result.getText());
-   });
-   cameraControl.current=controls;
-   const stream=video.current.srcObject as MediaStream|null;
-   streamTrack.current=stream?.getVideoTracks()[0]||null;
-   setCameraId(preferred||'');
-   setCameraOn(true);
-  }catch(e){
-   stopCamera();
-   const name=e instanceof Error?e.name:'';
-   setCameraError(name==='NotAllowedError'?'Permiso de cámara denegado. Autoriza la cámara en los ajustes del navegador.':name==='NotFoundError'?'No se encontró una cámara disponible.':e instanceof Error?e.message:'No se pudo iniciar la cámara.');
-  }finally{setCameraBusy(false);}
- },[acceptRead,cameraBusy,cameraId,cameraOn,stopCamera]);
-
- const changeCamera=async(id:string)=>{
-  stopCamera();setCameraId(id);
-  window.setTimeout(()=>{void startCamera();},80);
- };
-
- const toggleTorch=async()=>{
-  const track=streamTrack.current;
-  if(!track)return;
-  try{
-   await track.applyConstraints({advanced:[{torch:!torchOn} as unknown as MediaTrackConstraintSet]});
-   setTorchOn(value=>!value);
-  }catch{setCameraError('La cámara seleccionada no admite control de linterna.');}
- };
-
- const location=useMemo(()=>locations.find(l=>s(l.barcode_value).toUpperCase()===message||s(l.code).toUpperCase()===message),[locations,message]);
- const pallet=useMemo(()=>inventory.filter(row=>s(one(row.wms_logistic_units).sscc).toUpperCase()===message),[inventory,message]);
- const product=useMemo(()=>products.find(p=>s(p.barcode).toUpperCase()===message||s(p.sku).toUpperCase()===message),[products,message]);
- const locationStock=useMemo(()=>location?inventory.filter(row=>s(row.location_id)===s(location.id)):[],[inventory,location]);
- const productStock=useMemo(()=>inventory.filter(row=>s(one(row.wms_products).sku).toUpperCase()===message||s(one(row.wms_products).sku)===s(product?.sku)),[inventory,message,product]);
-
- return <section className="scanner-module">
-  <div className="scanner-intro">
-   <div className="scanner-icon"><ScanBarcode size={23}/></div>
-   <div><span className="eyebrow">CAPTURA MULTIDISPOSITIVO</span><h2>Pistoleo profesional de artículos y ubicaciones</h2><p>Usa la cámara del celular o un lector USB/Bluetooth. Cada lectura consulta datos reales del inventario, pallet, artículo o ubicación.</p></div>
-   <button className="secondary-button" onClick={()=>void load()} disabled={busy}><RefreshCw size={14}/> Actualizar datos</button>
-  </div>
-
-  <div className="scanner-camera-panel">
-   <div className="scanner-camera-heading"><div><span className="eyebrow">LECTURA ÓPTICA</span><h3>Escáner con cámara</h3><p>Compatible con códigos EAN-8/13, UPC, Code 128, Code 39, ITF y QR.</p></div><span className={cameraOn?'camera-status active':'camera-status'}><i/>{cameraOn?'CÁMARA ACTIVA':'CÁMARA DETENIDA'}</span></div>
-   {cameraOn||cameraBusy?<div className="scanner-video-wrap"><video ref={video} className="scanner-video" muted playsInline autoPlay/><div className="scanner-viewfinder"><span/><span/><span/><span/><i/></div>{cameraBusy&&<div className="scanner-camera-loading"><LoaderCircle size={22}/> Iniciando cámara…</div>}</div>:<div className="scanner-camera-placeholder"><Camera size={30}/><b>Activa la cámara para comenzar</b><span>En iPhone o Android, permite el acceso cuando el navegador lo solicite.</span></div>}
-   {cameraError&&<div className="scanner-camera-error" role="alert"><AlertTriangle size={16}/>{cameraError}</div>}
-   <div className="scanner-camera-actions">
-    {!cameraOn?<button className="primary-button" onClick={()=>void startCamera()} disabled={cameraBusy||busy}><Camera size={16}/>{cameraBusy?'Iniciando…':'Activar cámara'}</button>:<button className="secondary-button" onClick={stopCamera}><CameraOff size={16}/> Detener cámara</button>}
-    {cameraOn&&<button className="secondary-button" onClick={()=>void toggleTorch()}><Flashlight size={16}/>{torchOn?'Apagar linterna':'Linterna'}</button>}
-    {cameras.length>1&&<select aria-label="Seleccionar cámara" value={cameraId} onChange={e=>void changeCamera(e.target.value)}>{cameras.map((camera,index)=><option key={camera.deviceId} value={camera.deviceId}>{camera.label||'Cámara '+(index+1)}</option>)}</select>}
-   </div>
-  </div>
-
-  <div className="scanner-input-panel">
-   <div className="scanner-field-heading"><label htmlFor="wms-scan-input">Código escaneado / entrada manual</label><button className="scanner-focus-button" onClick={()=>input.current?.focus()}><Focus size={14}/> Enfocar lector</button></div>
-   <div className="scanner-input-row"><input id="wms-scan-input" ref={input} value={code} onChange={e=>setCode(e.target.value)} onKeyDown={e=>{if(e.key==='Enter'){e.preventDefault();acceptRead(code);setCode('');}}} placeholder="Escanea SKU, EAN/UPC, SSCC o LOC-…" autoComplete="off" autoCapitalize="characters"/><button className="primary-button" onClick={()=>{acceptRead(code);setCode('');}} disabled={busy||!code.trim()}><Search size={15}/> Consultar</button></div>
-   <small>El lector USB/Bluetooth debe configurarse para enviar Enter al terminar. También puedes pegar el código manualmente. La cámara lee automáticamente sin pulsar Consultar.</small>
-  </div>
-
-  <div className="scanner-quick-stats"><div><MapPin size={16}/><b>{locations.length}</b><span>Ubicaciones</span></div><div><Package size={16}/><b>{products.length}</b><span>Artículos</span></div><div><Boxes size={16}/><b>{inventory.length}</b><span>Registros de stock</span></div></div>
-
-  {busy?<div className="empty-state">Cargando datos de trazabilidad…</div>:kind==='location'&&location?<div className="scan-result"><div className="scan-result-title"><CheckCircle2 size={19}/><div><b>Ubicación identificada</b><span>{s(location.code)} · {s(one(location.wms_warehouses).name||one(location.wms_warehouses).code)} · {s(location.barcode_value)}</span></div></div><div className="scan-stock-list">{locationStock.length?locationStock.map(row=>{const p=one(row.wms_products),u=one(row.wms_logistic_units);return <article className="scan-stock-row" key={s(row.id)}><Package size={18}/><div><b>{s(p.sku)} · {s(p.description)}</b><span>Lote {s(row.lot)} · SSCC {s(u.sscc)}</span></div><strong>{s(row.total_units)} unid.</strong></article>}):<p className="scan-empty">La posición está libre de stock.</p>}</div></div>
-  :kind==='pallet'&&pallet.length>0?<div className="scan-result"><div className="scan-result-title"><CheckCircle2 size={19}/><div><b>Pallet / SSCC identificado</b><span>{message}</span></div></div><div className="scan-stock-list">{pallet.map(row=>{const p=one(row.wms_products),l=one(row.wms_locations),w=one(row.wms_warehouses);return <article className="scan-stock-row" key={s(row.id)}><Package size={18}/><div><b>{s(p.sku)} · {s(p.description)}</b><span>Lote {s(row.lot)} · {s(w.name||w.code)} / {s(l.code)}</span></div><strong>{s(row.total_units)} unid.</strong></article>})}</div></div>
-  :kind==='product'&&product?<div className="scan-result"><div className="scan-result-title"><CheckCircle2 size={19}/><div><b>Artículo identificado</b><span>{s(product.sku)} · {s(product.description)} · {s(product.barcode)||'Sin código EAN registrado'}</span></div></div><div className="scan-stock-list">{productStock.length?productStock.map(row=>{const l=one(row.wms_locations),w=one(row.wms_warehouses),u=one(row.wms_logistic_units);return <article className="scan-stock-row" key={s(row.id)}><Package size={18}/><div><b>Lote {s(row.lot)}</b><span>SSCC {s(u.sscc)} · {s(w.name||w.code)} / {s(l.code)}</span></div><strong>{s(row.total_units)} unid.</strong></article>}):<p className="scan-empty">Artículo registrado sin existencias actuales.</p>}</div></div>
-  :kind==='product'?<div className="scan-result"><div className="scan-result-title"><CheckCircle2 size={19}/><div><b>Artículo con stock identificado</b><span>SKU {message}</span></div></div><div className="scan-stock-list">{productStock.map(row=>{const p=one(row.wms_products),l=one(row.wms_locations),w=one(row.wms_warehouses),u=one(row.wms_logistic_units);return <article className="scan-stock-row" key={s(row.id)}><Package size={18}/><div><b>{s(p.description)}</b><span>Lote {s(row.lot)} · SSCC {s(u.sscc)} · {s(w.name||w.code)} / {s(l.code)}</span></div><strong>{s(row.total_units)} unid.</strong></article>})}</div></div>
-  :kind==='not-found'?<div className="scan-not-found"><AlertTriangle size={20}/><b>Código no encontrado</b><span>{message}</span><p>Verifica que el código esté registrado como SKU, código de barras, SSCC o etiqueta de ubicación.</p></div>
-  :<div className="scan-ready"><ScanBarcode size={30}/><b>Listo para pistolear</b><span>Activa la cámara o escanea una etiqueta. El módulo identifica artículos, lotes, pallets y ubicaciones sin modificar el stock.</span></div>}
-
-  <div className="scanner-history-panel"><button className="scanner-history-toggle" onClick={()=>setHistoryOpen(value=>!value)}><span><History size={16}/> Historial de lecturas <b>{history.length}</b></span><span>{historyOpen?'Ocultar':'Ver historial'}</span></button>{historyOpen&&<div className="scanner-history-list">{history.length?history.map(item=><button key={item.code} onClick={()=>{setMessage(item.code);setKind(item.kind);}}><span><b>{item.code}</b><small>{item.time}</small></span><small>{item.kind==='location'?'Ubicación':item.kind==='pallet'?'Pallet':item.kind==='product'?'Artículo':'No encontrado'}</small></button>):<p>No hay lecturas en esta sesión.</p>}</div>}</div>
- </section>;
-}
+ const lastRead=u���q�^

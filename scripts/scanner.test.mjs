@@ -1,0 +1,29 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+
+const source = await readFile(new URL('../components/Scanner.tsx', import.meta.url), 'utf8');
+
+test('scanner bundles ZXing locally and does not depend on a runtime CDN', () => {
+  assert.match(source, /from '@zxing\/browser'/);
+  assert.doesNotMatch(source, /cdn\.jsdelivr\.net|loadZXing|ZXingBrowser/);
+});
+
+test('camera startup requests permission, prefers rear camera and verifies a live stream', () => {
+  assert.match(source, /getUserMedia\(\{video:\{facingMode:\{ideal:'environment'\}\}/);
+  assert.match(source, /enumerateDevices\(\)/);
+  assert.match(source, /readyState!=='live'/);
+  assert.match(source, /decodeFromVideoDevice/);
+});
+
+test('camera controls and keyboard scanner remain available', () => {
+  assert.match(source, /cameraControl\.current\?\.stop\(\)/);
+  assert.match(source, /track\.stop\(\)/);
+  assert.match(source, /e\.key==='Tab'/);
+  assert.match(source, /e\.key==='Enter'/);
+});
+
+test('scan handling is read-only and deduplicates repeated reads', () => {
+  assert.match(source, /now-lastRead\.current\.at<1400/);
+  assert.doesNotMatch(source, /\.insert\(|\.update\(|\.delete\(/);
+});
