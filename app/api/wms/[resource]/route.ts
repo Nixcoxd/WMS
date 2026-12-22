@@ -18,7 +18,7 @@ const tables:Record<string,string>={
  users:'wms_profiles?select=id,username,display_name,role,active,permissions,created_at&order=username.asc',
  audit:'wms_audit_logs?select=id,action,entity,entity_id,before_data,after_data,created_at,actor:actor_id&order=created_at.desc&limit=200'
 };
-const readPermissions:Record<string,string[]>={inventory:['inventory.view','picking.view','picking.prepare','picking.confirm','movements.transfer'],products:['inventory.view','products.view','products.create','orders.create','receipts.create','picking.prepare'],warehouses:['locations.view','locations.create','orders.create','receipts.create','movements.transfer'],locations:['locations.view','locations.create','receipts.create','picking.prepare','picking.confirm','movements.transfer'],receipts:['receipts.view','receipts.create'],suppliers:['receipts.view','receipts.create'],movements:['movements.view','movements.transfer'],counts:['counts.view','counts.create'],orders:['orders.view','orders.create'],dispatches:['dispatches.view','dispatches.confirm'],dispatch_guides:['orders.view','orders.create','dispatches.view','dispatches.confirm'],logistic_units:['logistic_units.view','logistic_units.create'],audit:['audit.view']};
+const readPermissions:Record<string,string[]>={'inventory-export':['inventory.view'],inventory:['inventory.view','picking.view','picking.prepare','picking.confirm','movements.transfer'],products:['inventory.view','products.view','products.create','orders.create','receipts.create','picking.prepare'],warehouses:['locations.view','locations.create','orders.create','receipts.create','movements.transfer'],locations:['locations.view','locations.create','receipts.create','picking.prepare','picking.confirm','movements.transfer'],receipts:['receipts.view','receipts.create'],suppliers:['receipts.view','receipts.create'],movements:['movements.view','movements.transfer'],counts:['counts.view','counts.create'],orders:['orders.view','orders.create'],dispatches:['dispatches.view','dispatches.confirm'],dispatch_guides:['orders.view','orders.create','dispatches.view','dispatches.confirm'],logistic_units:['logistic_units.view','logistic_units.create'],audit:['audit.view']};
 const writePermissions:Record<string,string>={products:'products.create',locations:'locations.create',receipts:'receipts.create',movements:'movements.transfer',counts:'counts.create',orders:'orders.create',dispatches:'dispatches.confirm',logistic_units:'logistic_units.create'};
 const permissionKeys=new Set([
 'inventory.view','products.view','products.create','products.edit','products.adjust','products.trace','products.export',
@@ -84,10 +84,23 @@ export async function GET(req:NextRequest,ctx:{params:Promise<{resource:string}>
   }
   const receiptId=resource==='receipts'?req.nextUrl.searchParams.get('id'):null;
   if(receiptId&&!/^[0-9a-f-]{36}$/i.test(receiptId))return NextResponse.json({error:'Identificador de recepción inválido.'},{status:400});
-  const path=resource==='receipts'&&receiptId?`wms_receipts?select=*,wms_warehouses(code,name),wms_suppliers(rut,name),wms_receipt_items(*,wms_products(sku,description),wms_receipt_pallets(*,wms_locations(code)))&id=eq.${encodeURIComponent(receiptId)}`:tables[resource];if(!path)return NextResponse.json({error:'Módulo no disponible'},{status:404});
+  const path=resource==='inventory-export'?'':resource==='receipts'&&receiptId?`wms_receipts?select=*,wms_warehouses(code,name),wms_suppliers(rut,name),wms_receipt_items(*,wms_products(sku,description),wms_receipt_pallets(*,wms_locations(code)))&id=eq.${encodeURIComponent(receiptId)}`:tables[resource];if(!path&&resource!=='inventory-export')return NextResponse.json({error:'Módulo no disponible'},{status:404});
   if(resource==='users'&&!isMainAdmin(c))return NextResponse.json({error:'Solo NBETANCUR puede administrar usuarios.'},{status:403});
   const required=readPermissions[resource]||[];
   if(!isMainAdmin(c)&&required.length&&!required.some(k=>c.profile.permissions?.[k]===true))return NextResponse.json({error:'No tienes permiso para consultar este módulo.'},{status:403});
+  if(resource==='inventory-export'){
+   const exportPath='wms_inventory?select=product_id,warehouse_id,location_id,logistic_unit_id,lot,total_units,reserved_units,net_kg,gross_kg,received_on,manufactured_on,expires_on,info1,info2,package_count,package_code,wms_products(sku,description,net_kg_per_unit,gross_kg_per_unit,units_per_package,package_code,info1,info2),wms_warehouses(code,name),wms_locations(code),wms_logistic_units(sscc)&order=id.asc';
+   const all:Record<string,unknown>[]=[];const pageSize=1000;let offset=0;
+   while(true){
+    const page=await fetch(new URL('/rest/v1/'+exportPath,c.url),{headers:{...c.headers,Range:`${offset}-${offset+pageSize-1}`,'Range-Unit':'items'},cache:'no-store'});
+    if(!page.ok){const detail=await page.json().catch(()=>null);return NextResponse.json({error:detail?.message||'No se pudo leer el inventario para exportar.'},{status:page.status});}
+    const batch=await page.json() as Record<string,unknown>[];
+    all.push(...batch);
+    if(batch.length<pageSize)break;
+    offset+=pageSize;
+   }
+   return NextResponse.json(all,{headers:{'Cache-Control':'no-store'}});
+  }
   const r=await fetch(new URL('/rest/v1/'+path,c.url),{headers:c.headers,cache:'no-store'});
   let data=await r.json();if(r.ok&&Array.isArray(data)){const staffFields:Record<string,string[]>={movements:['performed_by'],orders:['created_by'],dispatches:['created_by'],receipts:['created_by','received_by'],counts:['created_by','counted_by'],dispatch_guides:['created_by','dispatched_by'],audit:['actor_id'],logistic_units:['created_by']};const fields=staffFields[resource]||[];if(fields.length)data=await attachStaff(c.url,data,fields);}return NextResponse.json(data,{status:r.status});
  }catch(e){return NextResponse.json({error:e instanceof Error?e.message:'Error interno'},{status:401})}
