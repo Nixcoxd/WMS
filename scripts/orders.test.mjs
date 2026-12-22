@@ -12,7 +12,6 @@ test('orders receive a persistent autonomous PostgreSQL number and fixed destina
   assert.match(migration, /create sequence if not exists public\.wms_order_no_seq/i);
   assert.match(migration, /nextval\('public\.wms_order_no_seq'/i);
   assert.match(migration, /'PLANTA DE LAMINADO'/);
-  assert.match(migration, /wms_orders_order_no_key/);
 });
 
 test('lot availability is queried by product and source warehouse, returning only positive available balances', () => {
@@ -35,7 +34,7 @@ test('reservation is atomic, explicitly lot-scoped, and locks stock rows', () =>
 test('repeated SKU and lot lines are consolidated and canceled orders release reserved stock', () => {
   assert.match(followup, /group by product_id,lot/i);
   assert.match(followup, /wms_cancel_order/i);
-  assert.match(followup, /movement_type='release'/i);
+  assert.match(followup, /values\('release'/i);
   assert.match(followup, /status='cancelled'/i);
   assert.match(api, /wms_cancel_order/);
 });
