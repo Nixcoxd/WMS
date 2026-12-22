@@ -60,10 +60,11 @@ test('scanner reports camera and USB/Bluetooth reads into picking validation',()
  assert.match(component,/location_code/);
  assert.match(component,/setActiveAllocation/);
 });
-test('final printable guide distinguishes requested and delivered decimal quantities',()=>{
- assert.match(guide,/CANTIDAD SOLICITADA/);
+test('final printable guide shows delivered quantities only and totals delivered units',()=>{
+ assert.doesNotMatch(guide,/CANTIDAD SOLICITADA/);
  assert.match(guide,/CANTIDAD ENTREGADA/);
  assert.match(guide,/delivered_quantity/);
+ assert.match(guide,/lines\.reduce\(\(sum,line\)=>sum\+Number\(line\.delivered_quantity\?\?line\.picked_quantity\?\?0\),0\)/);
 });
 
 test('ready-order review requires dispatch permission while new picking requires picking permission',()=>{assert.match(reviewPermissions,/v_order\.status='ready'[\s\S]*?wms_require_permission\('dispatches\.confirm'\)/i);assert.match(reviewPermissions,/wms_require_permission\('picking\.prepare'\)/i);assert.match(api,/permissions\?\.\['dispatches\.confirm'\]===true/);});
