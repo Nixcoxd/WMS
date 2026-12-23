@@ -61,6 +61,42 @@ async function auditAdmin(url:string,headers:Record<string,string>,actor:string,
  const r=await fetch(new URL('/rest/v1/wms_audit_logs',url),{method:'POST',headers:{...headers,Prefer:'return=minimal'},body:JSON.stringify({actor_id:actor,action,entity:'user',entity_id:entityId,before_data:before,after_data:after}),cache:'no-store'});
  if(!r.ok)throw new Error('El cambio se guardó, pero no se pudo registrar su auditoría. Revisa el registro antes de repetir la operación.');
 }
+async function attachAuditEntities(url:string,headers:Record<string,string>,rows:Record<string,unknown>[]){
+ const specs:Record<string,{table:string;select:string}> = {
+  order:{table:'wms_orders',select:'id,order_no,customer,status,warehouse_id,wms_warehouses(code,name),wms_order_lines(quantity,lot,wms_products(sku,description))'},
+  inventory:{table:'wms_inventory',select:'id,lot,total_units,reserved_units,warehouse_id,location_id,wms_products(sku,description),wms_warehouses(code,name),wms_locations(code),wms_logistic_units(sscc)'},
+  product:{table:'wms_products',select:'id,sku,description'},
+  receipt:{table:'wms_receipts',select:'id,receipt_no,warehouse_id,wms_warehouses(code,name),wms_receipt_items(expected_quantity,counted_quantity,wms_products(sku,description))'},
+  location:{table:'wms_locations',select:'id,code,warehouse_id,wms_warehouses(code,name)'},
+  dispatch_guide:{table:'wms_dispatch_guides',select:'id,guide_no,dispatch_no,order_id,wms_orders(order_no,customer,warehouse_id,wms_warehouses(code,name),wms_order_lines(quantity,lot,wms_products(sku,description)))'},
+  logistic_unit:{table:'wms_logistic_units',select:'id,sscc,sscc_scheme'}
+ };
+ const groups=new Map<string,Set<string>>();
+ for(const row of rows){
+  const entity=typeof row.entity==='string'?row.entity:'';
+  const id=typeof row.entity_id==='string'?row.entity_id:'';
+  if(specs[entity]&&/^[0-9a-f-]{36}$/i.test(id)){
+   if(!groups.has(entity))groups.set(entity,new Set());
+   groups.get(entity)!.add(id);
+  }
+ }
+ const resolved=new Map<string,Map<string,Record<string,unknown>>>();
+ await Promise.all(Array.from(groups.entries()).map(async([entity,ids])=>{
+  const spec=specs[entity];
+  const query=Array.from(ids).map(id=>encodeURIComponent(id)).join(',');
+  const response=await fetch(new URL('/rest/v1/'+spec.table+'?select='+spec.select+'&id=in.('+query+')',url),{headers,cache:'no-store'});
+  if(!response.ok)return;
+  const found=await response.json() as Record<string,unknown>[];
+  resolved.set(entity,new Map(found.map(item=>[String(item.id),item])));
+ }));
+ return rows.map(row=>{
+  const entity=typeof row.entity==='string'?row.entity:'';
+  const id=typeof row.entity_id==='string'?row.entity_id:'';
+  const related=resolved.get(entity)?.get(id);
+  return related?{...row,related_entity:related}:row;
+ });
+}
+
 async function attachStaff(url:string,rows:Record<string,unknown>[],fields:string[]){
  const ids=Array.from(new Set(rows.flatMap(row=>fields.map(field=>row[field]).filter((value):value is string=>typeof value==='string'&&/^[0-9a-f-]{36}$/i.test(value)))));
  if(!ids.length)return rows;
@@ -102,7 +138,7 @@ export async function GET(req:NextRequest,ctx:{params:Promise<{resource:string}>
    return NextResponse.json(all,{headers:{'Cache-Control':'no-store'}});
   }
   const r=await fetch(new URL('/rest/v1/'+path,c.url),{headers:c.headers,cache:'no-store'});
-  let data=await r.json();if(r.ok&&Array.isArray(data)){const staffFields:Record<string,string[]>={movements:['performed_by'],orders:['created_by'],dispatches:['created_by'],receipts:['created_by','received_by'],counts:['created_by','counted_by'],dispatch_guides:['created_by','dispatched_by'],audit:['actor_id'],logistic_units:['created_by']};const fields=staffFields[resource]||[];if(fields.length)data=await attachStaff(c.url,data,fields);}return NextResponse.json(data,{status:r.status});
+  let data=await r.json();if(r.ok&&Array.isArray(data)){const staffFields:Record<string,string[]>={movements:['performed_by'],orders:['created_by'],dispatches:['created_by'],receipts:['created_by','received_by'],counts:['created_by','counted_by'],dispatch_guides:['created_by','dispatched_by'],audit:['actor_id'],logistic_units:['created_by']};const fields=staffFields[resource]||[];if(fields.length)data=await attachStaff(c.url,data,fields);if(resource==='audit')data=await attachAuditEntities(c.url,c.headers,data);}return NextResponse.json(data,{status:r.status});
  }catch(e){return NextResponse.json({error:e instanceof Error?e.message:'Error interno'},{status:401})}
 }
 export async function POST(req:NextRequest,ctx:{params:Promise<{resource:string}>}){
