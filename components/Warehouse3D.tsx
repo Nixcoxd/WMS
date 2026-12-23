@@ -138,7 +138,6 @@ export default function Warehouse3D() {
         };
         const box = new THREE.BoxGeometry(0.92, 0.72, 0.82);
         const postGeo = new THREE.BoxGeometry(0.14, 5.8, 0.14);
-        const postGeo = new THREE.BoxGeometry(0.14, 5.8, 0.14);
         const addBeam = (x: number, y: number, z: number, width: number, material = materials.beam) => { const m = new THREE.Mesh(new THREE.BoxGeometry(width, 0.12, 0.12), material); m.position.set(x, y, z); m.castShadow = true; scene.add(m); };
         const addPost = (x: number, y: number, z: number) => { const m = new THREE.Mesh(postGeo, materials.frame); m.position.set(x, y, z); m.castShadow = true; scene.add(m); };
         const addRack = (rackNo: number, bandCount: number, centerX: number, centerZ: number) => {
@@ -157,8 +156,8 @@ export default function Warehouse3D() {
             if (loc) objects.set(text(loc.id), mesh);
           }
         };
-        for (let rack = 1; rack <= 16; rack++) addRack(rack, 6, (rack - 8.5) * 5.1, 10);
-        addRack(17, 24, 0, -16);
+        for (let rack = 1; rack <= 16; rack++) addRack(rack, 6, 0, 15 + (rack - 8.5) * 4.3);
+        addRack(17, 24, 0, -20);
         const floorZone = new THREE.Mesh(new THREE.BoxGeometry(13, 0.16, 9), new THREE.MeshStandardMaterial({ color: 0xd5b26d, roughness: 0.8 }));
         floorZone.position.set(0, 0.05, -34); floorZone.receiveShadow = true; floorZone.userData = { floor: true }; scene.add(floorZone);
         if (floorLocation) {
