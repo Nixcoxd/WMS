@@ -58,7 +58,7 @@ const ENTITY_LABELS: Record<string, string> = {
   order: 'Pedido', orders: 'Pedido', inventory: 'Inventario',
   product: 'Producto', products: 'Producto', receipt: 'Recepción',
   movement: 'Movimiento', user: 'Usuario', pallet: 'Pallet',
-  logistic_unit: 'Unidad logística', warehouse: 'Bodega',
+  logistic_unit: 'Unidad logística', dispatch_guide: 'Guía de despacho', warehouse: 'Bodega',
   location: 'Ubicación', cycle_count: 'Conteo de inventario'
 };
 
@@ -105,6 +105,17 @@ function buildView(row: AuditRow): AuditView {
   const normalized = action.toLowerCase();
   const entity = String(row.entity || '').toLowerCase();
   let mapped = ACTIONS[normalized];
+  if (!mapped && normalized === 'create' && entity === 'product') mapped = { title: 'Producto registrado', category: 'inventory', description: 'Se registró un artículo en el catálogo.' };
+  if (!mapped && normalized === 'create' && entity === 'location') mapped = { title: 'Ubicación registrada', category: 'inventory', description: 'Se creó una ubicación de almacenamiento.' };
+  if (!mapped && normalized === 'create' && entity === 'dispatch_guide') mapped = { title: 'Guía de despacho generada', category: 'dispatch', description: 'Se generó una guía para el despacho.' };
+  if (!mapped && normalized === 'create' && entity === 'logistic_unit') mapped = { title: 'Unidad logística creada', category: 'inventory', description: 'Se registró una unidad logística o pallet.' };
+  if (!mapped && normalized === 'receive' && entity === 'receipt') mapped = { title: 'Recepción registrada', category: 'receipt', description: 'Se registró el ingreso de mercancía.' };
+  if (!mapped && normalized === 'transfer' && entity === 'inventory') mapped = { title: 'Traslado de inventario', category: 'movement', description: 'Se trasladaron existencias entre posiciones.' };
+  if (!mapped && normalized === 'reserve' && entity === 'order') mapped = { title: 'Pedido creado y stock reservado', category: 'reservation', description: 'Se creó un pedido y se reservaron sus unidades.' };
+  if (!mapped && normalized === 'post' && entity === 'cycle_count') mapped = { title: 'Conteo de inventario finalizado', category: 'count', description: 'Se cerró y registró el resultado del conteo.' };
+  if (!mapped && normalized === 'dispatch' && entity === 'order') mapped = { title: 'Despacho registrado', category: 'dispatch', description: 'Se registró la salida del pedido.' };
+  if (!mapped && normalized === 'picking.start') mapped = { title: 'Preparación de pedido iniciada', category: 'order', description: 'Un trabajador inició la preparación del pedido.' };
+  if (!mapped && normalized === 'picking.save') mapped = { title: 'Preparación de pedido actualizada', category: 'order', description: 'Se guardó el avance de preparación y las cantidades recogidas.' };
   if (!mapped) {
     if (normalized.includes('dispatch')) mapped = { title: 'Operación de despacho', category: 'dispatch', description: 'Se registró una operación relacionada con un despacho.' };
     else if (normalized.includes('receipt') || normalized.includes('receiv')) mapped = { title: 'Operación de recepción', category: 'receipt', description: 'Se registró una operación de recepción.' };
@@ -131,12 +142,14 @@ function buildView(row: AuditRow): AuditView {
   const sku = textValue(get(['sku', 'product_sku', 'item_sku']));
   const product = textValue(get(['product_name', 'description', 'product_description', 'article']));
   const lot = textValue(get(['lot', 'lot_no', 'batch']));
+  const guideNo = textValue(get(['guide_no', 'dispatch_no']));
+  const receiptNo = textValue(get(['receipt_no']));
   const actorProfile = asObject(row.actor_id_profile || row.actor_profile || row.actor);
   const actor = textValue(actorProfile.display_name || actorProfile.username || get(['actor_name', 'username', 'performed_by_name'])) || 'Usuario no identificado';
   const warehouseCode = textValue(get(['warehouse_code', 'warehouse', 'warehouse_name', 'from_warehouse', 'to_warehouse']));
   const locationCode = textValue(get(['location_code', 'location', 'location_name', 'from_location', 'to_location']));
   const warehouse = [warehouseCode, locationCode].filter(Boolean).join(' · ') || 'No disponible';
-  const quantityValue = get(['quantity', 'total_units', 'units', 'counted_quantity', 'dispatched_quantity']);
+  const quantityValue = get(['quantity', 'total_units', 'units', 'counted_quantity', 'dispatched_quantity', 'delivered_quantity', 'picked_quantity']);
   const quantity = quantityValue === undefined ? 'No disponible' : Number.isFinite(Number(quantityValue)) ? Number(quantityValue).toLocaleString('es-CL') : textValue(quantityValue);
   const resultValue = textValue(get(['result', 'status', 'outcome']));
   const success = get(['success', 'ok']);
@@ -148,7 +161,7 @@ function buildView(row: AuditRow): AuditView {
   const date = rawDate && !Number.isNaN(rawDate.getTime()) ? rawDate : null;
   const dateLabel = date ? DATE_FORMAT.format(date).replace('.', '') : 'Fecha no disponible';
   const entityLabel = ENTITY_LABELS[entity] || (entity ? entity.replaceAll('_', ' ') : 'Registro');
-  const objectLabel = orderNo ? 'Pedido ' + orderNo : sku ? sku + (product ? ' · ' + product : '') : entityLabel;
+  const objectLabel = orderNo ? 'Pedido ' + orderNo : (mapped.category === 'dispatch' && guideNo) ? 'Pedido · Guía ' + guideNo : receiptNo ? 'Recepción ' + receiptNo : sku ? sku + (product ? ' · ' + product : '') : entityLabel;
   let description = mapped.description;
   if (orderNo && mapped.category === 'dispatch') description = 'Se confirmó el despacho del pedido ' + orderNo + '.';
   else if (orderNo && mapped.category === 'order') description = mapped.description + ' N.º ' + orderNo + '.';
