@@ -181,18 +181,25 @@ export default function Warehouse3D() {
         const rendererApi = { renderer, scene, camera, controls: { target: new THREE.Vector3(0, 0, 0) }, raycaster: new THREE.Raycaster(), pointer: new THREE.Vector2(), objects, frame: 0 };
         engine.current = rendererApi;
         let dragging = false, lastX = 0, lastY = 0, theta = Math.atan2(camera.position.x, camera.position.z), phi = Math.acos(camera.position.y / camera.position.length()), radius = camera.position.length();
+        const syncOrbit = () => {
+          const offset = camera.position.clone().sub(rendererApi.controls.target);
+          radius = offset.length();
+          theta = Math.atan2(offset.x, offset.z);
+          phi = Math.acos(offset.y / Math.max(radius, 0.001));
+        };
         const updateCamera = () => {
           const target = rendererApi.controls.target;
           phi = Math.max(0.18, Math.min(1.42, phi));
           camera.position.set(target.x + radius * Math.sin(phi) * Math.sin(theta), target.y + radius * Math.cos(phi), target.z + radius * Math.sin(phi) * Math.cos(theta));
           camera.lookAt(target);
         };
-        const down = (event: PointerEvent) => { dragging = true; lastX = event.clientX; lastY = event.clientY; renderer.domElement.setPointerCapture(event.pointerId); };
-        const move = (event: PointerEvent) => { if (!dragging) return; theta -= (event.clientX - lastX) * 0.006; phi -= (event.clientY - lastY) * 0.006; lastX = event.clientX; lastY = event.clientY; updateCamera(); };
+        let didDrag = false;
+        const down = (event: PointerEvent) => { syncOrbit(); dragging = true; didDrag = false; lastX = event.clientX; lastY = event.clientY; renderer.domElement.setPointerCapture(event.pointerId); };
+        const move = (event: PointerEvent) => { if (!dragging) return; const dx = event.clientX - lastX, dy = event.clientY - lastY; if (Math.abs(dx) + Math.abs(dy) > 3) didDrag = true; theta -= dx * 0.006; phi -= dy * 0.006; lastX = event.clientX; lastY = event.clientY; updateCamera(); };
         const up = () => { dragging = false; };
-        const wheel = (event: WheelEvent) => { radius = Math.max(18, Math.min(150, radius + event.deltaY * 0.045)); updateCamera(); };
+        const wheel = (event: WheelEvent) => { syncOrbit(); radius = Math.max(18, Math.min(150, radius + event.deltaY * 0.045)); updateCamera(); };
         const click = (event: PointerEvent) => {
-          if (Math.abs(event.clientX - lastX) + Math.abs(event.clientY - lastY) > 8) return;
+          if (didDrag) { didDrag = false; return; }
           const rect = renderer.domElement.getBoundingClientRect();
           rendererApi.pointer.set(((event.clientX - rect.left) / rect.width) * 2 - 1, -((event.clientY - rect.top) / rect.height) * 2 + 1);
           rendererApi.raycaster.setFromCamera(rendererApi.pointer, camera);
