@@ -33,7 +33,7 @@ function findAnswer(question:string, currentModule:string) {
  return ranked[0]?.score>=3?ranked[0].entry:WMS_HELP_ENTRIES.find(x=>x.id==='unknown')!;
 }
 
-export default function WmsHelpChat({ currentModule, onNavigate }: { currentModule:string; onNavigate:(module:string)=>void }) {
+export default function WmsHelpChat({ currentModule, onNavigate, allowedModules }: { currentModule:string; onNavigate:(module:string)=>void; allowedModules:string[] }) {
  const [open,setOpen]=useState(false);
  const [input,setInput]=useState('');
  const [messages,setMessages]=useState<Message[]>([{role:'assistant',text:'¡Hola! Soy la ayuda de WMS Ranchillo. Puedo explicarte los módulos, procedimientos, campos, reglas y errores habituales. ¿Qué necesitas saber?'}]);
@@ -53,7 +53,7 @@ export default function WmsHelpChat({ currentModule, onNavigate }: { currentModu
   {open&&<section className="wms-help-panel" aria-label="Chatbot de ayuda WMS">
    <header className="wms-help-header"><div className="wms-help-avatar"><Bot size={19}/></div><div><strong>Ayuda WMS Ranchillo</strong><small><span/> Base de conocimiento · Consulta</small></div><button type="button" onClick={reset} title="Reiniciar conversación" aria-label="Reiniciar conversación"><RotateCcw size={16}/></button><button type="button" onClick={()=>setOpen(false)} title="Cerrar" aria-label="Cerrar chatbot"><X size={19}/></button></header>
    <div className="wms-help-context"><BookOpen size={14}/> Sección actual: <b>{currentLabel}</b></div>
-   <div className="wms-help-messages" aria-live="polite">{messages.map((m,i)=><div key={i} className={'wms-help-message '+m.role}><div>{m.text}</div>{m.role==='assistant'&&m.module&&m.module!=='dashboard'&&moduleLabels[m.module]&&<button type="button" onClick={()=>{onNavigate(m.module!);setOpen(false);}}>Abrir {moduleLabels[m.module]} <ChevronRight size={14}/></button>}</div>)}</div>
+   <div className="wms-help-messages" aria-live="polite">{messages.map((m,i)=><div key={i} className={'wms-help-message '+m.role}><div>{m.text}</div>{m.role==='assistant'&&m.module&&m.module!=='dashboard'&&moduleLabels[m.module]&&allowedModules.includes(m.module)&&<button type="button" onClick={()=>{onNavigate(m.module!);setOpen(false);}}>Abrir {moduleLabels[m.module]} <ChevronRight size={14}/></button>}</div>)}</div>
    {messages.length===1&&<div className="wms-help-suggestions">{suggestions.map(s=><button type="button" key={s} onClick={()=>answer(s)}>{s}</button>)}</div>}
    <form className="wms-help-compose" onSubmit={submit}><input value={input} onChange={e=>setInput(e.target.value)} placeholder="Pregunta sobre el WMS…" aria-label="Escribe tu pregunta"/><button type="submit" disabled={!input.trim()} aria-label="Enviar pregunta"><Send size={17}/></button></form>
    <p className="wms-help-disclaimer">Ayuda documental. No ejecuta ni modifica operaciones.</p>
