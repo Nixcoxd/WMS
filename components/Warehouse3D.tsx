@@ -22,7 +22,7 @@ function loadThree(): Promise<ThreeApi> {
     script.addEventListener('error', () => reject(new Error('No se pudo cargar Three.js. Revisa la conexión y vuelve a intentar.')), { once: true });
     if (!existing) {
       script.dataset.wmsThree = 'true';
-      script.src = 'https://cdnjs.cloudflare.com/ajax/libs/three.js/0.160.0/three.min.js';
+      script.src = 'https://cdnjs.cloudflare.com/ajax/libs/three.js/0.149.0/three.min.js';
       document.head.appendChild(script);
     } else if (window.THREE) done();
   });
@@ -119,7 +119,7 @@ export default function Warehouse3D() {
         renderer.setSize(root.clientWidth, root.clientHeight);
         renderer.shadowMap.enabled = true;
         renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-        renderer.outputColorSpace = THREE.SRGBColorSpace;
+        renderer.outputEncoding = THREE.sRGBEncoding;
         root.replaceChildren(renderer.domElement);
         const hemi = new THREE.HemisphereLight(0xffffff, 0x9aa9a6, 2.1); scene.add(hemi);
         const sun = new THREE.DirectionalLight(0xffffff, 2.2); sun.position.set(25, 55, 30); sun.castShadow = true; scene.add(sun);
@@ -137,14 +137,14 @@ export default function Warehouse3D() {
           selected: new THREE.MeshStandardMaterial({ color: 0x287be0, emissive: 0x153f80, roughness: 0.5 }),
         };
         const box = new THREE.BoxGeometry(0.92, 0.72, 0.82);
-        const beamGeo = new THREE.BoxGeometry(7.2, 0.12, 0.12);
         const postGeo = new THREE.BoxGeometry(0.14, 5.8, 0.14);
-        const addBeam = (x: number, y: number, z: number, material = materials.beam) => { const m = new THREE.Mesh(beamGeo, material); m.position.set(x, y, z); m.castShadow = true; scene.add(m); };
+        const postGeo = new THREE.BoxGeometry(0.14, 5.8, 0.14);
+        const addBeam = (x: number, y: number, z: number, width: number, material = materials.beam) => { const m = new THREE.Mesh(new THREE.BoxGeometry(width, 0.12, 0.12), material); m.position.set(x, y, z); m.castShadow = true; scene.add(m); };
         const addPost = (x: number, y: number, z: number) => { const m = new THREE.Mesh(postGeo, materials.frame); m.position.set(x, y, z); m.castShadow = true; scene.add(m); };
         const addRack = (rackNo: number, bandCount: number, centerX: number, centerZ: number) => {
           const width = Math.max(7, Math.min(26, bandCount * 1.05));
           for (let x = -width / 2; x <= width / 2 + 0.1; x += width) { addPost(centerX + x, 2.9, centerZ); }
-          for (let level = 0; level < 5; level++) addBeam(centerX, 0.48 + level * 1.12, centerZ);
+          for (let level = 0; level < 5; level++) addBeam(centerX, 0.48 + level * 1.12, centerZ, width);
           for (let band = 1; band <= bandCount; band++) for (let level = 1; level <= 5; level++) {
             const code = `${rackNo}-${band}-${level}`;
             const loc = locByCode.get(code);
