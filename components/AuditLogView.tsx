@@ -129,7 +129,8 @@ function buildView(row: AuditRow): AuditView {
 
   const before = asObject(row.before_data);
   const after = asObject(row.after_data);
-  const sources = [after, before, row];
+  const related = asObject(row.related_entity);
+  const sources = [after, before, related, row];
   const get = (keys: string[]) => {
     for (const source of sources) {
       const found = deepValue(source, keys);
@@ -146,8 +147,10 @@ function buildView(row: AuditRow): AuditView {
   const receiptNo = textValue(get(['receipt_no']));
   const actorProfile = asObject(row.actor_id_profile || row.actor_profile || row.actor);
   const actor = textValue(actorProfile.display_name || actorProfile.username || get(['actor_name', 'username', 'performed_by_name'])) || 'Usuario no identificado';
-  const warehouseCode = textValue(get(['warehouse_code', 'warehouse', 'warehouse_name', 'from_warehouse', 'to_warehouse']));
-  const locationCode = textValue(get(['location_code', 'location', 'location_name', 'from_location', 'to_location']));
+  const relatedWarehouse = asObject(get(['wms_warehouses', 'warehouse']));
+  const relatedLocation = asObject(get(['wms_locations', 'location']));
+  const warehouseCode = textValue(relatedWarehouse.code || relatedWarehouse.name || get(['warehouse_code', 'warehouse_name', 'from_warehouse', 'to_warehouse']));
+  const locationCode = textValue(relatedLocation.code || get(['location_code', 'location_name', 'from_location', 'to_location']));
   const warehouse = [warehouseCode, locationCode].filter(Boolean).join(' · ') || 'No disponible';
   const quantityValue = get(['quantity', 'total_units', 'units', 'counted_quantity', 'dispatched_quantity', 'delivered_quantity', 'picked_quantity']);
   const quantity = quantityValue === undefined ? 'No disponible' : Number.isFinite(Number(quantityValue)) ? Number(quantityValue).toLocaleString('es-CL') : textValue(quantityValue);
@@ -207,7 +210,7 @@ export default function AuditLogView({
       const searchable = [
         item.title, item.description, item.actor, item.warehouse,
         item.entityLabel, item.objectLabel, item.entityId, item.technicalAction, item.technicalEntity,
-        JSON.stringify(item.row.before_data || {}), JSON.stringify(item.row.after_data || {})
+        JSON.stringify(item.row.before_data || {}), JSON.stringify(item.row.after_data || {}), JSON.stringify(item.row.related_entity || {})
       ].join(' ').toLocaleLowerCase('es-CL');
       const day = item.date ? item.date.toISOString().slice(0, 10) : '';
       return (!query || searchable.includes(query))
