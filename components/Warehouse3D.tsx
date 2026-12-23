@@ -109,7 +109,7 @@ export default function Warehouse3D() {
     let cancelled = false;
     let cleanup: (() => void) | undefined;
     const setup = async () => {
-      if (!host.current || !locations.length) { setEngineBusy(false); return; }
+      if (!host.current || busy) return;
       setEngineBusy(true); setEngineError('');
       try {
         const THREE = await loadThree();
@@ -209,7 +209,7 @@ export default function Warehouse3D() {
     };
     void setup();
     return () => { cancelled = true; cleanup?.(); engine.current = null; };
-  }, [locations, locByCode, byLocation, floorLocation, floorRows.length, legacyFloorLocation, legacyFloorRows.length]);
+  }, [busy, locations, locByCode, byLocation, floorLocation, floorSelection, floorRows.length, legacyFloorLocation, legacyFloorRows.length]);
 
   useEffect(() => {
     if (!selected || !engine.current) return;
