@@ -21,6 +21,13 @@ export default function PickingCenter(){
  const [filter,setFilter]=useState('active');
  const [selected,setSelected]=useState('');
  const [guide,setGuide]=useState<Guide|null>(null);
+ const [staff,setStaff]=useState<Row[]>([]);
+ const [canAssign,setCanAssign]=useState(false);
+ const [issueOrder,setIssueOrder]=useState('');
+ const [issueType,setIssueType]=useState('missing_product');
+ const [issueDescription,setIssueDescription]=useState('');
+ const [actionError,setActionError]=useState('');
+ const [actionBusy,setActionBusy]=useState(false);
 
  const load=useCallback(async()=>{
   setLoading(true);setError('');
@@ -33,6 +40,8 @@ export default function PickingCenter(){
    const data=await response.json();
    if(!response.ok)throw new Error(data.error||'No se pudieron consultar los pedidos.');
    setOrders(Array.isArray(data)?data:[]);
+   const pickingMeta=await fetch('/api/wms/picking',{cache:'no-store'});
+   if(pickingMeta.ok){const meta=await pickingMeta.json();setStaff(Array.isArray(meta.staff)?meta.staff:[]);setCanAssign(meta.canAssign===true);}
   }catch(e){setError(e instanceof Error?e.message:'No se pudo cargar el centro de picking.');}
   finally{setLoading(false);}
  },[]);
@@ -86,10 +95,12 @@ export default function PickingCenter(){
      return <article className="picking-order-card" key={order.id}>
       <div className="picking-order-main"><div className="picking-order-title"><b>{order.order_no}</b><span className={'picking-status status-'+order.status}>{statusLabel[order.status]||order.status}</span></div><h3>{order.customer||'Cliente sin nombre'}</h3><p>{order.wms_warehouses?.code||'—'} · {order.wms_warehouses?.name||'Almacén'} <span>→</span> {order.destination||'Destino no indicado'}</p><small>Creado: {order.created_at?new Date(order.created_at).toLocaleString('es-CL'):'—'}</small></div>
       <div className="picking-order-progress"><div className="picking-progress-label"><span>Avance recogido</span><b>{fmt(picked)} / {fmt(reserved)}</b></div><div className="picking-progress-track"><i style={{width:(reserved?Math.min(100,picked/reserved*100):0)+'%'}}/></div><small>{confirmed} de {allocations.length} asignaciones confirmadas · {lines.length} líneas</small></div>
-      <div className="picking-order-action">{canOpen?<button className="primary-button" onClick={()=>setSelected(order.id)}>{order.status==='ready'?'Revisar despacho':'Abrir preparación'}</button>:order.status==='dispatched'&&Array.isArray(order.wms_dispatch_guides)&&order.wms_dispatch_guides[0]?<button className="secondary-button" onClick={()=>setGuide(order.wms_dispatch_guides[0])}><Truck size={15}/> Ver guía</button>:<span className="picking-no-action">Sin permiso de operación</span>}</div>
+      <div className="picking-order-action">{canAssign&&['reserved','picking'].includes(order.status)&&<label className="picking-assignee">Preparador<select value={order.assigned_picker_id||''} onChange={async e=>{const picker_id=e.target.value;if(!picker_id)return;setActionBusy(true);setActionError('');try{const r=await fetch('/api/wms/picking',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'assign',order_id:order.id,picker_id})});const d=await r.json();if(!r.ok||d.ok===false)throw new Error(d.error||'No se pudo asignar');await load();}catch(err){setActionError(err instanceof Error?err.message:'Error de asignación');}finally{setActionBusy(false);}}} disabled={actionBusy}><option value="">Sin asignar</option>{staff.filter((u:Row)=>['picking','supervisor','admin'].includes(u.role)).map((u:Row)=><option key={u.id} value={u.id}>{u.display_name} · {u.username}</option>)}</select></label>}{canOpen?<button className="primary-button" onClick={()=>setSelected(order.id)}>{order.status==='ready'?'Revisar despacho':'Abrir preparación'}</button>:order.status==='dispatched'&&Array.isArray(order.wms_dispatch_guides)&&order.wms_dispatch_guides[0]?<button className="secondary-button" onClick={()=>setGuide(order.wms_dispatch_guides[0])}><Truck size={15}/> Ver guía</button>:<span className="picking-no-action">Sin permiso de operación</span>}</div>
      </article>;
     })}</div>}
   </section>
+  {(profile?.role==='admin_principal'||profile?.permissions?.['picking.prepare']===true)&&<div className="picking-incident-form"><h3>Registrar incidencia de pedido</h3><div className="picking-filters"><select value={issueOrder} onChange={e=>setIssueOrder(e.target.value)}><option value="">Seleccionar pedido</option>{orders.filter(o=>['reserved','picking','ready'].includes(o.status)).map(o=><option key={o.id} value={o.id}>{o.order_no} · {o.customer}</option>)}</select><select value={issueType} onChange={e=>setIssueType(e.target.value)}><option value="missing_product">Producto faltante</option><option value="incomplete_pallet">Pallet incompleto</option><option value="damaged_product">Producto dañado</option><option value="wrong_lot">Lote incorrecto</option><option value="wrong_sscc">SSCC incorrecto</option><option value="wrong_location">Ubicación incorrecta</option><option value="reservation_stock_mismatch">Diferencia reserva-stock</option><option value="other">Otra</option></select><input value={issueDescription} onChange={e=>setIssueDescription(e.target.value)} placeholder="Describe la incidencia"/></div><button className="primary-button" disabled={!issueOrder||issueDescription.trim().length<3||actionBusy} onClick={async()=>{setActionBusy(true);setActionError('');try{const r=await fetch('/api/wms/picking',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'report_incident',order_id:issueOrder,incident_type:issueType,description:issueDescription})});const d=await r.json();if(!r.ok||d.ok===false)throw new Error(d.error||'No se pudo registrar la incidencia');setIssueDescription('');setIssueOrder('');setActionError('Incidencia registrada correctamente.');}catch(err){setActionError(err instanceof Error?err.message:'Error al registrar incidencia');}finally{setActionBusy(false);}}}>Registrar incidencia</button></div>}
+  {actionError&&<div className="picking-error" role="alert">{actionError}</div>}
   <footer className="picking-footnote">Las cantidades y estados se consultan desde PostgreSQL. El centro no modifica inventario al abrir un pedido.</footer>
   {selected&&<OrderPicking orderId={selected} onClose={()=>setSelected('')} onComplete={g=>{setSelected('');setGuide(g);void load();}}/>}
   {guide&&<DispatchGuide guide={guide} onClose={()=>setGuide(null)}/>}
