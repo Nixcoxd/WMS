@@ -1,5 +1,7 @@
 'use client';
 
+/* eslint-disable @typescript-eslint/no-explicit-any -- Three.js is loaded dynamically from its browser build. */
+
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Boxes, RefreshCw, Search, RotateCcw, Warehouse, X, Layers3, MapPin, AlertTriangle } from 'lucide-react';
 import './Warehouse3D.css';
