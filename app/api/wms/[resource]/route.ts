@@ -87,7 +87,9 @@ async function attachAuditEntities(url:string,headers:Record<string,string>,rows
   const response=await fetch(new URL('/rest/v1/'+spec.table+'?select='+spec.select+'&id=in.('+query+')',url),{headers,cache:'no-store'});
   if(!response.ok)return;
   const found=await response.json() as Record<string,unknown>[];
-  resolved.set(entity,new Map(found.map(item=>[String(item.id),item])));
+  const byId=new Map<string,Record<string,unknown>>();
+  for(const item of found)byId.set(String(item.id),item);
+  resolved.set(entity,byId);
  }));
  return rows.map(row=>{
   const entity=typeof row.entity==='string'?row.entity:'';
