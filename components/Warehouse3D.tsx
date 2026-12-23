@@ -71,7 +71,7 @@ export default function Warehouse3D() {
   const totalReserved = inventory.reduce((sum, item) => sum + number(item.reserved_units), 0);
   const floorLocation = locations.find((item) => text(item.code).toUpperCase() === '0-0-0');
   const legacyFloorLocation = locations.find((item) => text(item.code).toUpperCase() === 'A PISO');
-  const floorSelection = floorLocation || { id: '__physical_floor__', code: '0-0-0', unregistered: true };
+  const floorSelection = useMemo(() => floorLocation || { id: '__physical_floor__', code: '0-0-0', unregistered: true }, [floorLocation]);
   const floorRows = floorLocation ? byLocation.get(text(floorLocation.id)) || [] : [];
   const legacyFloorRows = legacyFloorLocation ? byLocation.get(text(legacyFloorLocation.id)) || [] : [];
   const matches = useMemo(() => {
