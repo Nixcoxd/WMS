@@ -195,8 +195,38 @@ export default function Warehouse3D() {
             if (loc) objects.set(text(loc.id), mesh);
           }
         };
+        // Racks 1–16 form the first long row along the Z axis.
         for (let rack = 1; rack <= 16; rack++) addRack(rack, 6, 0, 15 + (rack - 8.5) * 4.3);
-        addRack(17, 24, 0, -20);
+
+        // Rack 17 is the opposing parallel row. Its 24 bays run along Z,
+        // facing the first row across a clear central aisle (X axis).
+        const rack17CenterX = -10.5;
+        const rack17CenterZ = 15;
+        const rack17Length = 64.5;
+        const rack17BayWidth = rack17Length / 24;
+        const rack17Slot = new THREE.BoxGeometry(0.82, 0.72, rack17BayWidth * 0.82);
+        for (let boundary = 0; boundary <= 24; boundary++) {
+          const z = rack17CenterZ - rack17Length / 2 + boundary * rack17BayWidth;
+          addPost(rack17CenterX, 2.9, z);
+        }
+        for (let level = 0; level < 5; level++) {
+          const beam = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.12, rack17Length), materials.beam);
+          beam.position.set(rack17CenterX, 0.48 + level * 1.12, rack17CenterZ);
+          beam.castShadow = true; scene.add(beam);
+        }
+        for (let band = 1; band <= 24; band++) for (let level = 1; level <= 5; level++) {
+          const code = `17-${band}-${level}`;
+          const loc = locByCode.get(code);
+          const z = rack17CenterZ - rack17Length / 2 + (band - 0.5) * rack17BayWidth;
+          const y = 0.56 + (level - 1) * 1.12;
+          const slotRows = loc ? byLocation.get(text(loc.id)) || [] : [];
+          const needsReview = slotRows.some((row) => number(row.reserved_units) > 0 || (row.expires_on && new Date(row.expires_on).getTime() < Date.now()));
+          const mesh = new THREE.Mesh(rack17Slot, !loc ? materials.missing : needsReview ? materials.review : slotRows.length ? materials.occupied : materials.free);
+          mesh.position.set(rack17CenterX, y, z); mesh.castShadow = true; mesh.receiveShadow = true;
+          mesh.userData = { location: loc || null, code, rackNo: 17, band, level };
+          scene.add(mesh);
+          if (loc) objects.set(text(loc.id), mesh);
+        }
         const floorZone = new THREE.Mesh(new THREE.BoxGeometry(13, 0.16, 9), new THREE.MeshStandardMaterial({ color: 0xd5b26d, roughness: 0.8 }));
         floorZone.position.set(0, 0.05, -34); floorZone.receiveShadow = true; floorZone.userData = { floor: true, location: floorSelection }; scene.add(floorZone);
         if (floorLocation) {
@@ -295,9 +325,9 @@ export default function Warehouse3D() {
     setCameraView(view);
     const api = engine.current;
     if (!api) return;
-    const target = view === 'floor' ? new window.THREE!.Vector3(0, 0, -34) : view === 'rack17' ? new window.THREE!.Vector3(0, 2, -16) : new window.THREE!.Vector3(0, 0, 0);
+    const target = view === 'floor' ? new window.THREE!.Vector3(0, 0, -34) : view === 'rack17' ? new window.THREE!.Vector3(-5.25, 2, 15) : new window.THREE!.Vector3(-5.25, 0, 15);
     api.controls.target.copy(target);
-    const positions: Record<string, [number, number, number]> = { general: [42, 38, 58], front: [0, 18, 82], top: [0, 105, 1], side: [92, 25, 0], rack17: [0, 22, 30], floor: [18, 15, -12] };
+    const positions: Record<string, [number, number, number]> = { general: [48, 42, 72], front: [0, 18, 82], top: [0, 105, 1], side: [92, 25, 0], rack17: [38, 22, 15], floor: [18, 15, -12] };
     api.camera.position.set(target.x + positions[view][0], target.y + positions[view][1], target.z + positions[view][2]);
     api.camera.lookAt(target);
   };
