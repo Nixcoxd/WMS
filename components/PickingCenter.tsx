@@ -1,7 +1,8 @@
 'use client';
 
 import {useCallback,useEffect,useMemo,useState} from 'react';
-import {Activity,AlertTriangle,CheckCircle2,ClipboardList,PackageCheck,RefreshCw,Search,ShieldCheck,Truck} from 'lucide-react';
+import Link from 'next/link';
+import {Activity,AlertTriangle,ClipboardList,PackageCheck,RefreshCw,Search,ShieldCheck,Truck} from 'lucide-react';
 import OrderPicking from '@/components/OrderPicking';
 import DispatchGuide from '@/components/DispatchGuide';
 
@@ -59,7 +60,7 @@ export default function PickingCenter(){
  return <main className="picking-center">
   <header className="picking-top">
    <div><span className="picking-eyebrow">WMS RANCHILLO · OPERACIÓN</span><h1>Centro de picking</h1><p>Preparación, control de pedidos y continuidad hacia despacho.</p></div>
-   <div className="picking-top-actions"><span className="picking-role"><ShieldCheck size={15}/>{isSupervisor?'Vista de supervisión':'Vista de operario'}</span><button className="secondary-button" onClick={()=>void load()} disabled={loading}><RefreshCw size={15}/> Actualizar</button><a className="secondary-button" href="/">Volver al WMS</a></div>
+   <div className="picking-top-actions"><span className="picking-role"><ShieldCheck size={15}/>{isSupervisor?'Vista de supervisión':'Vista de operario'}</span><button className="secondary-button" onClick={()=>void load()} disabled={loading}><RefreshCw size={15}/> Actualizar</button><Link className="secondary-button" href="/">Volver al WMS</Link></div>
   </header>
   {error&&<div className="picking-error" role="alert"><AlertTriangle size={17}/>{error}</div>}
   <section className="picking-kpis">
