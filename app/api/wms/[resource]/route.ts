@@ -18,13 +18,13 @@ const tables:Record<string,string>={
  users:'wms_profiles?select=id,username,display_name,role,active,permissions,created_at&order=username.asc',
  audit:'wms_audit_logs?select=id,action,entity,entity_id,before_data,after_data,created_at,actor_id&order=created_at.desc&limit=200'
 };
-const readPermissions:Record<string,string[]>={'inventory-export':['inventory.view'],inventory:['inventory.view','picking.view','picking.prepare','picking.confirm','movements.transfer'],products:['inventory.view','products.view','products.create','orders.create','receipts.create','picking.prepare'],warehouses:['locations.view','locations.create','orders.create','receipts.create','movements.transfer'],locations:['locations.view','locations.create','receipts.create','picking.prepare','picking.confirm','movements.transfer'],receipts:['receipts.view','receipts.create'],suppliers:['receipts.view','receipts.create'],movements:['movements.view','movements.transfer'],counts:['counts.view','counts.create'],orders:['orders.view','orders.create'],dispatches:['dispatches.view','dispatches.confirm'],dispatch_guides:['orders.view','orders.create','dispatches.view','dispatches.confirm'],logistic_units:['logistic_units.view','logistic_units.create'],audit:['audit.view']};
+const readPermissions:Record<string,string[]>={'inventory-export':['inventory.view'],inventory:['inventory.view','picking.view','picking.prepare','picking.confirm','movements.transfer'],products:['inventory.view','products.view','products.create','orders.create','receipts.create','picking.prepare'],warehouses:['locations.view','locations.create','orders.create','receipts.create','movements.transfer'],locations:['locations.view','locations.create','receipts.create','picking.prepare','picking.confirm','movements.transfer'],receipts:['receipts.view','receipts.create'],suppliers:['receipts.view','receipts.create'],movements:['movements.view','movements.transfer'],counts:['counts.view','counts.create'],orders:['orders.view','orders.create','picking.view','picking.prepare','picking.confirm','dispatches.confirm'],dispatches:['dispatches.view','dispatches.confirm'],dispatch_guides:['orders.view','orders.create','dispatches.view','dispatches.confirm'],logistic_units:['logistic_units.view','logistic_units.create'],audit:['audit.view']};
 const writePermissions:Record<string,string>={products:'products.create',locations:'locations.create',receipts:'receipts.create',movements:'movements.transfer',counts:'counts.create',orders:'orders.create',dispatches:'dispatches.confirm',logistic_units:'logistic_units.create'};
 const permissionKeys=new Set([
 'inventory.view','products.view','products.create','products.edit','products.adjust','products.trace','products.export',
 'receipts.view','receipts.create','receipts.confirm','receipts.edit','receipts.history',
 'orders.view','orders.create','orders.edit','orders.approve','orders.cancel','orders.status',
-'picking.view','picking.prepare','picking.confirm','dispatches.create','dispatches.confirm','dispatches.guide','dispatches.history',
+'picking.view','picking.prepare','picking.confirm','picking.assign','dispatches.create','dispatches.confirm','dispatches.guide','dispatches.history',
 'movements.view','movements.transfer','movements.confirm','movements.history',
 'counts.view','counts.create','counts.record','counts.post','reports.view','reports.export','audit.view',
 'locations.view','locations.create','locations.manage','settings.manage','logistic_units.view','logistic_units.create'
@@ -208,7 +208,7 @@ export async function POST(req:NextRequest,ctx:{params:Promise<{resource:string}
    products:{fn:'wms_create_product',args:{s:body.sku,d:body.description,n:body.net_kg_per_unit??null,g:body.gross_kg_per_unit??null,u:body.units_per_package??null,c:body.package_code??null}},
    locations:{fn:'wms_create_location',args:{w:body.warehouse_id,c:body.code}},
    receipts:{fn:'wms_receive_goods',args:{r:body.receipt_no,w:body.warehouse_id,lines:body.lines,ref:body.reference??null}},
-   movements:{fn:'wms_transfer_stock',args:{i:body.inventory_id,tw:body.to_warehouse_id,tl:body.to_location_id,q:body.quantity,idem:body.idempotency_key}},
+   movements:{fn:'wms_transfer_stock',args:{i:body.inventory_id,tw:body.to_warehouse_id,tl:body.to_location_id,q:body.quantity,idem:body.idempotency_key,p_notes:typeof body.notes==='string'?body.notes.trim().slice(0,500)||null:null}},
    orders:{fn:'wms_create_order_with_reservations',args:{cust:body.customer,w:body.warehouse_id,notes:body.notes??null,lines:body.lines,idem:body.idempotency_key}},
    counts:{fn:'wms_create_cycle_count',args:{no:body.count_no,w:body.warehouse_id}},
    dispatches:{fn:'wms_dispatch_order',args:{oid:body.order_id,dno:body.dispatch_no,guide:body.guide_no}},

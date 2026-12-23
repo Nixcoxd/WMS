@@ -14,20 +14,49 @@ const number = (value: unknown) => Number(value ?? 0) || 0;
 const relation = (value: unknown): Row => Array.isArray(value) ? value[0] || {} : value && typeof value === 'object' ? value as Row : {};
 const norm = (value: string) => value.trim().toLocaleLowerCase('es-CL');
 
+let threePromise: Promise<ThreeApi> | null = null;
+
 function loadThree(): Promise<ThreeApi> {
   if (window.THREE) return Promise.resolve(window.THREE);
-  return new Promise((resolve, reject) => {
+  if (threePromise) return threePromise;
+
+  threePromise = new Promise((resolve, reject) => {
     const existing = document.querySelector<HTMLScriptElement>('script[data-wms-three]');
     const script = existing || document.createElement('script');
-    const done = () => window.THREE ? resolve(window.THREE) : reject(new Error('No se pudo iniciar el motor 3D.'));
-    script.addEventListener('load', done, { once: true });
-    script.addEventListener('error', () => reject(new Error('No se pudo cargar Three.js. Revisa la conexión y vuelve a intentar.')), { once: true });
+    let settled = false;
+    const finish = (error?: Error) => {
+      if (settled) return;
+      settled = true;
+      window.clearTimeout(timeout);
+      script.removeEventListener('load', onLoad);
+      script.removeEventListener('error', onError);
+      if (window.THREE) resolve(window.THREE);
+      else {
+        threePromise = null;
+        reject(error || new Error('Three.js se cargó, pero no publicó su motor en window.THREE.'));
+      }
+    };
+    const onLoad = () => finish();
+    const onError = () => finish(new Error('No se pudo cargar Three.js desde el CDN. Comprueba la conexión o el bloqueo de contenido del navegador.'));
+    const timeout = window.setTimeout(() => finish(new Error('La carga de Three.js superó el tiempo de espera.')), 12000);
+
+    if (window.THREE) { finish(); return; }
+    script.addEventListener('load', onLoad);
+    script.addEventListener('error', onError);
     if (!existing) {
       script.dataset.wmsThree = 'true';
+      script.async = true;
       script.src = 'https://cdnjs.cloudflare.com/ajax/libs/three.js/0.149.0/three.min.js';
       document.head.appendChild(script);
-    } else if (window.THREE) done();
+    } else if (script.dataset.wmsLoaded === 'true' || performance.getEntriesByName(script.src).length > 0) {
+      finish();
+    }
+    script.addEventListener('load', () => { script.dataset.wmsLoaded = 'true'; }, { once: true });
+  }).catch((error) => {
+    threePromise = null;
+    throw error;
   });
+  return threePromise;
 }
 
 export default function Warehouse3D() {
@@ -119,14 +148,17 @@ export default function Warehouse3D() {
         scene.background = new THREE.Color(0xf1f6f6);
         scene.fog = new THREE.Fog(0xf1f6f6, 90, 220);
         const camera = new THREE.PerspectiveCamera(48, root.clientWidth / Math.max(root.clientHeight, 1), 0.1, 500);
-        camera.position.set(42, 38, 58);
+        camera.position.set(24, 30, 67.25);
+        camera.lookAt(0, 0, 5.25);
         const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false });
         renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.8));
         renderer.setSize(root.clientWidth, root.clientHeight);
         renderer.shadowMap.enabled = true;
         renderer.shadowMap.type = THREE.PCFSoftShadowMap;
         renderer.outputEncoding = THREE.sRGBEncoding;
-        root.replaceChildren(renderer.domElement);
+        // React owns the scene host; Three.js owns only the canvas it appends.
+        // Avoid replaceChildren(), which can race React's DOM lifecycle on Safari/iOS.
+        root.appendChild(renderer.domElement);
         const hemi = new THREE.HemisphereLight(0xffffff, 0x9aa9a6, 2.1); scene.add(hemi);
         const sun = new THREE.DirectionalLight(0xffffff, 2.2); sun.position.set(25, 55, 30); sun.castShadow = true; scene.add(sun);
         const floor = new THREE.Mesh(new THREE.PlaneGeometry(220, 180), new THREE.MeshStandardMaterial({ color: 0xdde6e3, roughness: 0.94 }));
@@ -142,30 +174,65 @@ export default function Warehouse3D() {
           missing: new THREE.MeshStandardMaterial({ color: 0x899592, transparent: true, opacity: 0.2, wireframe: true }),
           selected: new THREE.MeshStandardMaterial({ color: 0x287be0, emissive: 0x153f80, roughness: 0.5 }),
         };
-        const box = new THREE.BoxGeometry(0.92, 0.72, 0.82);
         const postGeo = new THREE.BoxGeometry(0.14, 5.8, 0.14);
         const addBeam = (x: number, y: number, z: number, width: number, material = materials.beam) => { const m = new THREE.Mesh(new THREE.BoxGeometry(width, 0.12, 0.12), material); m.position.set(x, y, z); m.castShadow = true; scene.add(m); };
         const addPost = (x: number, y: number, z: number) => { const m = new THREE.Mesh(postGeo, materials.frame); m.position.set(x, y, z); m.castShadow = true; scene.add(m); };
-        const addRack = (rackNo: number, bandCount: number, centerX: number, centerZ: number) => {
-          const width = Math.max(7, Math.min(26, bandCount * 1.05));
-          for (let x = -width / 2; x <= width / 2 + 0.1; x += width) { addPost(centerX + x, 2.9, centerZ); }
-          for (let level = 0; level < 5; level++) addBeam(centerX, 0.48 + level * 1.12, centerZ, width);
+        const addRack = (rackNo: number, bandCount: number, centerX: number, centerZ: number, rackWidth: number) => {
+          const bandWidth = rackWidth / bandCount;
+          for (let x = -rackWidth / 2; x <= rackWidth / 2 + 0.001; x += rackWidth) addPost(centerX + x, 2.9, centerZ);
+          for (let level = 0; level < 5; level++) addBeam(centerX, 0.48 + level * 1.12, centerZ, rackWidth);
+          const slotGeometry = new THREE.BoxGeometry(bandWidth * 0.82, 0.72, 0.82);
           for (let band = 1; band <= bandCount; band++) for (let level = 1; level <= 5; level++) {
             const code = `${rackNo}-${band}-${level}`;
             const loc = locByCode.get(code);
-            const x = centerX - width / 2 + ((band - 0.5) / bandCount) * width;
+            const x = centerX - rackWidth / 2 + (band - 0.5) * bandWidth;
             const y = 0.56 + (level - 1) * 1.12;
             const slotRows = loc ? byLocation.get(text(loc.id)) || [] : [];
             const needsReview = slotRows.some((row) => number(row.reserved_units) > 0 || (row.expires_on && new Date(row.expires_on).getTime() < Date.now()));
-            const mesh = new THREE.Mesh(box, !loc ? materials.missing : needsReview ? materials.review : slotRows.length ? materials.occupied : materials.free);
+            const mesh = new THREE.Mesh(slotGeometry, !loc ? materials.missing : needsReview ? materials.review : slotRows.length ? materials.occupied : materials.free);
             mesh.position.set(x, y, centerZ); mesh.castShadow = true; mesh.receiveShadow = true;
             mesh.userData = { location: loc || null, code, rackNo, band, level };
             scene.add(mesh);
             if (loc) objects.set(text(loc.id), mesh);
           }
         };
-        for (let rack = 1; rack <= 16; rack++) addRack(rack, 6, 0, 15 + (rack - 8.5) * 4.3);
-        addRack(17, 24, 0, -20);
+
+        // Fila B: racks 1–16 contiguos, todos mirando hacia el pasillo.
+        const rackPitch = 4.3;
+        for (let rack = 1; rack <= 16; rack++) {
+          const centerX = (rack - 8.5) * rackPitch;
+          addRack(rack, 6, centerX, 0, rackPitch);
+        }
+
+        // Fila A: Rack 17 trasladado al lado opuesto de la fila 1–16, en el emplazamiento señalado.
+        // Mantiene el eje X, queda paralelo y enfrentado; el pasillo continuo queda entre Z=0 y Z=10.5.
+        const rack17CenterX = 0;
+        const rack17CenterZ = 10.5;
+        const rack17Length = 16 * rackPitch;
+        const rack17BayWidth = rack17Length / 24;
+        const rack17Slot = new THREE.BoxGeometry(rack17BayWidth * 0.82, 0.72, 0.82);
+        for (let boundary = 0; boundary <= 24; boundary++) {
+          const x = rack17CenterX - rack17Length / 2 + boundary * rack17BayWidth;
+          addPost(x, 2.9, rack17CenterZ);
+        }
+        for (let level = 0; level < 5; level++) {
+          const beam = new THREE.Mesh(new THREE.BoxGeometry(rack17Length, 0.12, 0.12), materials.beam);
+          beam.position.set(rack17CenterX, 0.48 + level * 1.12, rack17CenterZ);
+          beam.castShadow = true; scene.add(beam);
+        }
+        for (let band = 1; band <= 24; band++) for (let level = 1; level <= 5; level++) {
+          const code = `17-${band}-${level}`;
+          const loc = locByCode.get(code);
+          const x = rack17CenterX - rack17Length / 2 + (band - 0.5) * rack17BayWidth;
+          const y = 0.56 + (level - 1) * 1.12;
+          const slotRows = loc ? byLocation.get(text(loc.id)) || [] : [];
+          const needsReview = slotRows.some((row) => number(row.reserved_units) > 0 || (row.expires_on && new Date(row.expires_on).getTime() < Date.now()));
+          const mesh = new THREE.Mesh(rack17Slot, !loc ? materials.missing : needsReview ? materials.review : slotRows.length ? materials.occupied : materials.free);
+          mesh.position.set(x, y, rack17CenterZ); mesh.castShadow = true; mesh.receiveShadow = true;
+          mesh.userData = { location: loc || null, code, rackNo: 17, band, level };
+          scene.add(mesh);
+          if (loc) objects.set(text(loc.id), mesh);
+        }
         const floorZone = new THREE.Mesh(new THREE.BoxGeometry(13, 0.16, 9), new THREE.MeshStandardMaterial({ color: 0xd5b26d, roughness: 0.8 }));
         floorZone.position.set(0, 0.05, -34); floorZone.receiveShadow = true; floorZone.userData = { floor: true, location: floorSelection }; scene.add(floorZone);
         if (floorLocation) {
@@ -178,7 +245,7 @@ export default function Warehouse3D() {
           const marker = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.7, 2.2), legacyFloorRows.length ? materials.occupied : materials.free);
           marker.position.set(18, 0.6, -34); marker.userData = { location: legacyFloorLocation, code: text(legacyFloorLocation.code), floor: true }; scene.add(marker); objects.set(text(legacyFloorLocation.id), marker);
         }
-        const rendererApi = { renderer, scene, camera, controls: { target: new THREE.Vector3(0, 0, 0) }, raycaster: new THREE.Raycaster(), pointer: new THREE.Vector2(), objects, frame: 0 };
+        const rendererApi = { renderer, scene, camera, controls: { target: new THREE.Vector3(0, 0, -5.25) }, raycaster: new THREE.Raycaster(), pointer: new THREE.Vector2(), objects, frame: 0 };
         engine.current = rendererApi;
         let dragging = false, lastX = 0, lastY = 0, theta = Math.atan2(camera.position.x, camera.position.z), phi = Math.acos(camera.position.y / camera.position.length()), radius = camera.position.length();
         const syncOrbit = () => {
@@ -207,11 +274,38 @@ export default function Warehouse3D() {
           if (hit?.object.userData?.location) setSelected(hit.object.userData.location);
         };
         renderer.domElement.addEventListener('pointerdown', down); renderer.domElement.addEventListener('pointermove', move); renderer.domElement.addEventListener('pointerup', up); renderer.domElement.addEventListener('pointercancel', up); renderer.domElement.addEventListener('click', click); renderer.domElement.addEventListener('wheel', wheel, { passive: true });
-        const resize = () => { if (!root.clientWidth) return; camera.aspect = root.clientWidth / Math.max(root.clientHeight, 1); camera.updateProjectionMatrix(); renderer.setSize(root.clientWidth, root.clientHeight); };
+        const resize = () => {
+          const width = root.clientWidth;
+          const height = root.clientHeight;
+          if (!width || !height) return;
+          camera.aspect = width / height;
+          camera.updateProjectionMatrix();
+          renderer.setSize(width, height);
+        };
         window.addEventListener('resize', resize);
+        const resizeObserver = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(resize) : null;
+        resizeObserver?.observe(root);
+        resize();
         const animate = () => { rendererApi.frame = requestAnimationFrame(animate); renderer.render(scene, camera); };
         animate(); setEngineBusy(false);
-        cleanup = () => { cancelAnimationFrame(rendererApi.frame); window.removeEventListener('resize', resize); renderer.domElement.removeEventListener('pointerdown', down); renderer.domElement.removeEventListener('pointermove', move); renderer.domElement.removeEventListener('pointerup', up); renderer.domElement.removeEventListener('pointercancel', up); renderer.domElement.removeEventListener('click', click); renderer.domElement.removeEventListener('wheel', wheel); renderer.dispose(); scene.traverse((item: any) => { item.geometry?.dispose?.(); }); root.replaceChildren(); };
+        cleanup = () => {
+          cancelAnimationFrame(rendererApi.frame);
+          resizeObserver?.disconnect();
+          window.removeEventListener('resize', resize);
+          renderer.domElement.removeEventListener('pointerdown', down);
+          renderer.domElement.removeEventListener('pointermove', move);
+          renderer.domElement.removeEventListener('pointerup', up);
+          renderer.domElement.removeEventListener('pointercancel', up);
+          renderer.domElement.removeEventListener('click', click);
+          renderer.domElement.removeEventListener('wheel', wheel);
+          scene.traverse((item: any) => {
+            item.geometry?.dispose?.();
+            if (Array.isArray(item.material)) item.material.forEach((material: any) => material.dispose?.());
+            else item.material?.dispose?.();
+          });
+          renderer.dispose();
+          if (renderer.domElement.parentElement === root) root.removeChild(renderer.domElement);
+        };
       } catch (cause) { if (!cancelled) { setEngineError(cause instanceof Error ? cause.message : 'Error al iniciar la vista 3D.'); setEngineBusy(false); } }
     };
     void setup();
@@ -237,9 +331,9 @@ export default function Warehouse3D() {
     setCameraView(view);
     const api = engine.current;
     if (!api) return;
-    const target = view === 'floor' ? new window.THREE!.Vector3(0, 0, -34) : view === 'rack17' ? new window.THREE!.Vector3(0, 2, -16) : new window.THREE!.Vector3(0, 0, 0);
+    const target = view === 'floor' ? new window.THREE!.Vector3(0, 0, -34) : view === 'rack17' ? new window.THREE!.Vector3(0, 2, 5.25) : new window.THREE!.Vector3(0, 0, 5.25);
     api.controls.target.copy(target);
-    const positions: Record<string, [number, number, number]> = { general: [42, 38, 58], front: [0, 18, 82], top: [0, 105, 1], side: [92, 25, 0], rack17: [0, 22, 30], floor: [18, 15, -12] };
+    const positions: Record<string, [number, number, number]> = { general: [24, 30, 62], front: [0, 18, 82], top: [0, 105, 0], side: [92, 25, 0], rack17: [0, 22, 38], floor: [18, 15, -12] };
     api.camera.position.set(target.x + positions[view][0], target.y + positions[view][1], target.z + positions[view][2]);
     api.camera.lookAt(target);
   };
@@ -275,9 +369,9 @@ export default function Warehouse3D() {
     <div className="warehouse3d-layout">
       <div className="warehouse3d-view">
         <div className="warehouse3d-viewbar"><span><i className="w3d-dot w3d-green"/> Ocupada <i className="w3d-dot w3d-gray"/> Libre registrada <i className="w3d-dot w3d-amber"/> Revisión <i className="w3d-dot w3d-outline"/> Sin registro físico</span><span>Arrastra para girar · rueda para zoom</span></div>
-        <div className="warehouse3d-canvas" ref={host}>{(busy || engineBusy) && <div className="warehouse3d-loading">Preparando escena 3D…</div>}{engineError && <div className="warehouse3d-engine-error"><AlertTriangle size={18}/>{engineError}</div>}</div>
+        <div className="warehouse3d-canvas"><div className="warehouse3d-scene" ref={host}/>{(busy || engineBusy) && <div className="warehouse3d-loading">Preparando escena 3D…</div>}{engineError && <div className="warehouse3d-engine-error"><AlertTriangle size={18}/>{engineError}</div>}</div>
         <div className="warehouse3d-camera">{[['general','General'],['front','Frontal'],['top','Superior'],['side','Lateral'],['rack17','Rack 17'],['floor','Piso']].map(([id,label]) => <button key={id} className={cameraView === id ? 'active' : ''} onClick={() => chooseView(id)}>{label}</button>)}<button onClick={() => chooseView('general')}><RotateCcw size={13}/> Reset</button></div>
-        <div className="warehouse3d-sectors"><button onClick={() => chooseView('general')}><Layers3 size={15}/><span><b>Racks 1–16</b><small>16 racks · 6 bandas × 5 niveles</small></span></button><button onClick={() => chooseView('rack17')}><Layers3 size={15}/><span><b>Rack 17</b><small>24 bandas × 5 niveles · sector frontal</small></span></button><button onClick={() => chooseView('floor')}><MapPin size={15}/><span><b>Sector a piso · 0-0-0</b><small>{floorLocation ? '0-0-0 · registro encontrado' : '0-0-0 · sin registro'}</small></span></button></div>
+        <div className="warehouse3d-sectors"><button onClick={() => chooseView('general')}><Layers3 size={15}/><span><b>Racks 1–16</b><small>16 racks · 6 bandas × 5 niveles</small></span></button><button onClick={() => chooseView('rack17')}><Layers3 size={15}/><span><b>Rack 17</b><small>24 bandas × 5 niveles · fila opuesta</small></span></button><button onClick={() => chooseView('floor')}><MapPin size={15}/><span><b>Sector a piso · 0-0-0</b><small>{floorLocation ? '0-0-0 · registro encontrado' : '0-0-0 · sin registro'}</small></span></button></div>
       </div>
       <aside className="warehouse3d-details">
         {selected ? <><div className="warehouse3d-detail-head"><div><span className="eyebrow">POSICIÓN SELECCIONADA</span><h3>{text(selected.code)}</h3></div><button onClick={() => setSelected(null)} aria-label="Cerrar detalle"><X size={17}/></button></div>{rackStats && <div className="warehouse3d-rackstat"><b>Rack {rackStats.rack}</b><span>{rackStats.used}/{rackStats.count} posiciones ocupadas · {rackStats.percent}%</span><div><i style={{ width: rackStats.percent + '%' }}/></div></div>}<div className="warehouse3d-records"><b>{selected.unregistered ? 'Área física sin ubicación registrada' : selectedRows.length ? selectedRows.length + ' registro(s) de inventario' : 'Ubicación libre'}</b>{selectedRows.length ? selectedRows.map((row) => { const product = relation(row.wms_products), unit = relation(row.wms_logistic_units); const available = Math.max(0, number(row.total_units) - number(row.reserved_units)); return <article key={text(row.id)}><b>{text(product.sku) || 'SKU sin código'}</b><p>{text(product.description) || 'Descripción no disponible'}</p><dl><dt>Lote</dt><dd>{text(row.lot) || '—'}</dd><dt>SSCC</dt><dd>{text(unit.sscc) || '—'}</dd><dt>Total / Reserva / Disponible</dt><dd>{number(row.total_units).toLocaleString('es-CL')} / {number(row.reserved_units).toLocaleString('es-CL')} / {available.toLocaleString('es-CL')}</dd><dt>KG neto / bruto</dt><dd>{number(row.net_kg).toLocaleString('es-CL')} / {number(row.gross_kg).toLocaleString('es-CL')}</dd><dt>Recepción</dt><dd>{text(row.received_on) || '—'}</dd><dt>Producción / vencimiento</dt><dd>{text(row.manufactured_on) || '—'} / {text(row.expires_on) || '—'}</dd><dt>Almacén</dt><dd>{text(activeWarehouse?.code)} · {text(activeWarehouse?.name)}</dd></dl></article>; })  : <p className="warehouse3d-emptyhint">{selected.unregistered ? 'El sector físico existe en la bodega, pero todavía no hay una ubicación 0-0-0 registrada en PostgreSQL. No se contabiliza como libre.' : 'La posición existe en el maestro de ubicaciones, pero no tiene inventario asociado.'}</p>}</div></> : <div className="warehouse3d-no-selection"><Boxes size={28}/><b>Selecciona una posición</b><p>Toca una caja del modelo 3D para consultar sus registros reales.</p></div>}
