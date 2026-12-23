@@ -48,7 +48,7 @@ function loadThree(): Promise<ThreeApi> {
       script.async = true;
       script.src = 'https://cdnjs.cloudflare.com/ajax/libs/three.js/0.149.0/three.min.js';
       document.head.appendChild(script);
-    } else if (script.dataset.wmsLoaded === 'true' || script.readyState === 'complete') {
+    } else if (script.dataset.wmsLoaded === 'true' || performance.getEntriesByName(script.src).length > 0) {
       finish();
     }
     script.addEventListener('load', () => { script.dataset.wmsLoaded = 'true'; }, { once: true });
