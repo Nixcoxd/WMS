@@ -14,7 +14,7 @@ import OrderPicking from '@/components/OrderPicking';
 import AuditLogView from '@/components/AuditLogView';
 import WmsHelpChat from '@/components/WmsHelpChat';
 import Reallocation from '@/components/Reallocation';
-import {Activity,CheckCircle2,ClipboardCheck,ArrowDownToLine,ArrowLeftRight,BarChart3,Boxes,ClipboardCheck,Factory,LayoutDashboard,LogOut,Menu,PackageCheck,ScanBarcode,Search,ShieldCheck,Truck,Users,Warehouse,X,Plus,RefreshCw,Download,FileSpreadsheet} from 'lucide-react';
+import {Activity,CheckCircle2,ClipboardCheck,ArrowDownToLine,ArrowLeftRight,BarChart3,Boxes,Factory,LayoutDashboard,LogOut,Menu,PackageCheck,ScanBarcode,Search,ShieldCheck,Truck,Users,Warehouse,X,Plus,RefreshCw,Download,FileSpreadsheet} from 'lucide-react';
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Row=Record<string,any>;
 const modules=[
