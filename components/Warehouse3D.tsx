@@ -69,8 +69,10 @@ export default function Warehouse3D() {
   const occupied = useMemo(() => new Set([...byLocation.keys()].filter((key) => key && (byLocation.get(key) || []).length)), [byLocation]);
   const totalUnits = inventory.reduce((sum, item) => sum + number(item.total_units), 0);
   const totalReserved = inventory.reduce((sum, item) => sum + number(item.reserved_units), 0);
-  const floorLocation = locations.find((item) => ['0-0-0', 'A PISO'].includes(text(item.code).toUpperCase()));
+  const floorLocation = locations.find((item) => text(item.code).toUpperCase() === '0-0-0');
+  const legacyFloorLocation = locations.find((item) => text(item.code).toUpperCase() === 'A PISO');
   const floorRows = floorLocation ? byLocation.get(text(floorLocation.id)) || [] : [];
+  const legacyFloorRows = legacyFloorLocation ? byLocation.get(text(legacyFloorLocation.id)) || [] : [];
   const matches = useMemo(() => {
     const q = norm(query);
     if (!q) return [];
@@ -149,7 +151,7 @@ export default function Warehouse3D() {
             const loc = locByCode.get(code);
             const x = centerX - width / 2 + ((band - 0.5) / bandCount) * width;
             const y = 0.56 + (level - 1) * 1.12;
-            const mesh = new THREE.Mesh(box, loc ? (byLocation.get(text(loc.id))?.length ? materials.occupied : materials.free) : materials.missing);
+            const slotRows = loc ? byLocation.get(text(loc.id)) || [] : [];\n            const needsReview = slotRows.some((row) => number(row.reserved_units) > 0 || (row.expires_on && new Date(row.expires_on).getTime() < Date.now()));\n            const mesh = new THREE.Mesh(box, !loc ? materials.missing : needsReview ? materials.review : slotRows.length ? materials.occupied : materials.free);
             mesh.position.set(x, y, centerZ); mesh.castShadow = true; mesh.receiveShadow = true;
             mesh.userData = { location: loc || null, code, rackNo, band, level };
             scene.add(mesh);
@@ -160,10 +162,7 @@ export default function Warehouse3D() {
         addRack(17, 24, 0, -20);
         const floorZone = new THREE.Mesh(new THREE.BoxGeometry(13, 0.16, 9), new THREE.MeshStandardMaterial({ color: 0xd5b26d, roughness: 0.8 }));
         floorZone.position.set(0, 0.05, -34); floorZone.receiveShadow = true; floorZone.userData = { floor: true }; scene.add(floorZone);
-        if (floorLocation) {
-          const marker = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.7, 2.2), floorRows.length ? materials.occupied : materials.free);
-          marker.position.set(0, 0.6, -34); marker.userData = { location: floorLocation, code: text(floorLocation.code), floor: true }; scene.add(marker); objects.set(text(floorLocation.id), marker);
-        }
+        if (floorLocation) {\n          const marker = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.7, 2.2), floorRows.length ? materials.occupied : materials.free);\n          marker.position.set(0, 0.6, -34); marker.userData = { location: floorLocation, code: text(floorLocation.code), floor: true }; scene.add(marker); objects.set(text(floorLocation.id), marker);\n        }\n        if (legacyFloorLocation) {\n          const legacyZone = new THREE.Mesh(new THREE.BoxGeometry(9, 0.16, 7), new THREE.MeshStandardMaterial({ color: 0xb7c2c0, roughness: 0.85 }));\n          legacyZone.position.set(18, 0.04, -34); scene.add(legacyZone);\n          const marker = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.7, 2.2), legacyFloorRows.length ? materials.occupied : materials.free);\n          marker.position.set(18, 0.6, -34); marker.userData = { location: legacyFloorLocation, code: text(legacyFloorLocation.code), floor: true }; scene.add(marker); objects.set(text(legacyFloorLocation.id), marker);\n        }
         const rendererApi = { renderer, scene, camera, controls: { target: new THREE.Vector3(0, 0, 0) }, raycaster: new THREE.Raycaster(), pointer: new THREE.Vector2(), objects, frame: 0 };
         engine.current = rendererApi;
         let dragging = false, lastX = 0, lastY = 0, theta = Math.atan2(camera.position.x, camera.position.z), phi = Math.acos(camera.position.y / camera.position.length()), radius = camera.position.length();
@@ -195,18 +194,17 @@ export default function Warehouse3D() {
     };
     void setup();
     return () => { cancelled = true; cleanup?.(); engine.current = null; };
-  }, [locations, locByCode, byLocation, floorLocation, floorRows.length]);
+  }, [locations, locByCode, byLocation, floorLocation, floorRows.length, legacyFloorLocation, legacyFloorRows.length]);
 
   useEffect(() => {
     if (!selected || !engine.current) return;
     const selectedId = text(selected.id);
     engine.current.objects.forEach((mesh, id) => {
-      const rows = byLocation.get(id) || [];
-      mesh.material = id === selectedId ? new (window.THREE as any).MeshStandardMaterial({ color: 0x287be0, emissive: 0x153f80 }) : rows.length ? new (window.THREE as any).MeshStandardMaterial({ color: 0x35a77b }) : new (window.THREE as any).MeshStandardMaterial({ color: 0xc5d1cf });
+      const rows = byLocation.get(id) || [];\n      const review = rows.some((row) => number(row.reserved_units) > 0 || (row.expires_on && new Date(row.expires_on).getTime() < Date.now()));\n      mesh.material = id === selectedId ? new (window.THREE as any).MeshStandardMaterial({ color: 0x287be0, emissive: 0x153f80 }) : review ? new (window.THREE as any).MeshStandardMaterial({ color: 0xe8b34e }) : rows.length ? new (window.THREE as any).MeshStandardMaterial({ color: 0x35a77b }) : new (window.THREE as any).MeshStandardMaterial({ color: 0xc5d1cf });
     });
   }, [selected, byLocation]);
 
-  const chooseView = (view: string) => {
+  useEffect(() => {\n    const visible = new Set(filteredLocations.map((location) => text(location.id)));\n    engine.current?.objects.forEach((mesh, id) => { mesh.visible = visible.has(id); });\n  }, [filteredLocations]);\n\n  const chooseView = (view: string) => {
     setCameraView(view);
     const api = engine.current;
     if (!api) return;
@@ -250,13 +248,13 @@ export default function Warehouse3D() {
         <div className="warehouse3d-viewbar"><span><i className="w3d-dot w3d-green"/> Ocupada <i className="w3d-dot w3d-gray"/> Libre registrada <i className="w3d-dot w3d-amber"/> Revisión <i className="w3d-dot w3d-outline"/> Sin registro físico</span><span>Arrastra para girar · rueda para zoom</span></div>
         <div className="warehouse3d-canvas" ref={host}>{(busy || engineBusy) && <div className="warehouse3d-loading">Preparando escena 3D…</div>}{engineError && <div className="warehouse3d-engine-error"><AlertTriangle size={18}/>{engineError}</div>}</div>
         <div className="warehouse3d-camera">{[['general','General'],['front','Frontal'],['top','Superior'],['side','Lateral'],['rack17','Rack 17'],['floor','Piso']].map(([id,label]) => <button key={id} className={cameraView === id ? 'active' : ''} onClick={() => chooseView(id)}>{label}</button>)}<button onClick={() => chooseView('general')}><RotateCcw size={13}/> Reset</button></div>
-        <div className="warehouse3d-sectors"><button onClick={() => chooseView('general')}><Layers3 size={15}/><span><b>Racks 1–16</b><small>16 racks · 6 bandas × 5 niveles</small></span></button><button onClick={() => chooseView('rack17')}><Layers3 size={15}/><span><b>Rack 17</b><small>24 bandas × 5 niveles · sector frontal</small></span></button><button onClick={() => chooseView('floor')}><MapPin size={15}/><span><b>Sector a piso · 0-0-0</b><small>{floorLocation ? text(floorLocation.code) + ' · registro encontrado' : 'Sin ubicación 0-0-0 registrada'}</small></span></button></div>
+        <div className="warehouse3d-sectors"><button onClick={() => chooseView('general')}><Layers3 size={15}/><span><b>Racks 1–16</b><small>16 racks · 6 bandas × 5 niveles</small></span></button><button onClick={() => chooseView('rack17')}><Layers3 size={15}/><span><b>Rack 17</b><small>24 bandas × 5 niveles · sector frontal</small></span></button><button onClick={() => chooseView('floor')}><MapPin size={15}/><span><b>Sector a piso · 0-0-0</b><small>{floorLocation ? '0-0-0 · registro encontrado' : '0-0-0 · sin registro'}</small></span></button></div>
       </div>
       <aside className="warehouse3d-details">
         {selected ? <><div className="warehouse3d-detail-head"><div><span className="eyebrow">POSICIÓN SELECCIONADA</span><h3>{text(selected.code)}</h3></div><button onClick={() => setSelected(null)} aria-label="Cerrar detalle"><X size={17}/></button></div>{rackStats && <div className="warehouse3d-rackstat"><b>Rack {rackStats.rack}</b><span>{rackStats.used}/{rackStats.count} posiciones ocupadas · {rackStats.percent}%</span><div><i style={{ width: rackStats.percent + '%' }}/></div></div>}<div className="warehouse3d-records"><b>{selectedRows.length ? selectedRows.length + ' registro(s) de inventario' : 'Ubicación libre'}</b>{selectedRows.length ? selectedRows.map((row) => { const product = relation(row.wms_products), unit = relation(row.wms_logistic_units); const available = Math.max(0, number(row.total_units) - number(row.reserved_units)); return <article key={text(row.id)}><b>{text(product.sku) || 'SKU sin código'}</b><p>{text(product.description) || 'Descripción no disponible'}</p><dl><dt>Lote</dt><dd>{text(row.lot) || '—'}</dd><dt>SSCC</dt><dd>{text(unit.sscc) || '—'}</dd><dt>Total / Reserva / Disponible</dt><dd>{number(row.total_units).toLocaleString('es-CL')} / {number(row.reserved_units).toLocaleString('es-CL')} / {available.toLocaleString('es-CL')}</dd><dt>KG neto / bruto</dt><dd>{number(row.net_kg).toLocaleString('es-CL')} / {number(row.gross_kg).toLocaleString('es-CL')}</dd><dt>Recepción</dt><dd>{text(row.received_on) || '—'}</dd><dt>Producción / vencimiento</dt><dd>{text(row.manufactured_on) || '—'} / {text(row.expires_on) || '—'}</dd><dt>Almacén</dt><dd>{text(activeWarehouse?.code)} · {text(activeWarehouse?.name)}</dd></dl></article>; }) : <p className="warehouse3d-emptyhint">La posición existe en el maestro de ubicaciones, pero no tiene inventario asociado.</p>}</div></> : <div className="warehouse3d-no-selection"><Boxes size={28}/><b>Selecciona una posición</b><p>Toca una caja del modelo 3D para consultar sus registros reales.</p></div>}
-        <div className="warehouse3d-floor-card"><span className="eyebrow">SECTOR DE PISO · INDEPENDIENTE</span><b>0-0-0</b><p>{floorLocation ? (floorRows.length ? floorRows.length + ' registro(s) en ' + text(floorLocation.code) : 'Ubicación registrada, actualmente libre') : 'El código 0-0-0 no está registrado en el maestro. No se contará como ubicación libre.'}</p>{floorLocation && <button onClick={() => focusLocation(floorLocation)}>Enfocar sector</button>}</div>
+        <div className="warehouse3d-floor-card"><span className="eyebrow">SECTOR DE PISO · INDEPENDIENTE</span><b>0-0-0</b><p>{floorLocation ? (floorRows.length ? floorRows.length + ' registro(s) en 0-0-0' : 'Ubicación 0-0-0 registrada, actualmente libre') : 'El código 0-0-0 no está registrado. No se contará como ubicación libre.'}{legacyFloorLocation ? ' · A PISO existe como ubicación heredada separada (' + legacyFloorRows.length + ' registros).' : ''}</p>{floorLocation && <button onClick={() => focusLocation(floorLocation)}>Enfocar sector</button>}</div>
       </aside>
     </div>
-    <p className="warehouse3d-foot"><Boxes size={14}/> {filteredLocations.length} ubicaciones registradas coinciden con el filtro. Los espacios físicos no registrados se muestran aparte y nunca se contabilizan como libres. {locations.some((loc) => text(loc.code).toUpperCase() === 'A PISO') && 'La base contiene una ubicación heredada “A PISO”; no se equipara automáticamente con 0-0-0.'}</p>
+    <p className="warehouse3d-foot"><Boxes size={14}/> {filteredLocations.length} ubicaciones registradas coinciden con el filtro. Los espacios físicos no registrados se muestran aparte y nunca se contabilizan como libres. {legacyFloorLocation && 'La base contiene una ubicación heredada “A PISO”; se representa en un sector separado y no se equipara con 0-0-0.'}</p>
   </section>;
 }
