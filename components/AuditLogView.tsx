@@ -2,9 +2,8 @@
 
 import { useMemo, useState } from 'react';
 import {
-  Activity, ArrowDownToLine, ArrowLeftRight, Boxes, CalendarDays,
-  CheckCircle2, ClipboardList, Clock3, Download, Eye, FileText,
-  PackageCheck, RefreshCw, Search, ShieldCheck, Truck, UserRound, X
+  Activity, Boxes, ClipboardList, Clock3, Download, Eye, FileText,
+  RefreshCw, Search, ShieldCheck, UserRound, X
 } from 'lucide-react';
 
 type AuditRow = Record<string, any>;
@@ -14,6 +13,7 @@ type AuditView = {
   category: string;
   categoryLabel: string;
   entityLabel: string;
+  objectLabel: string;
   description: string;
   actor: string;
   warehouse: string;
@@ -157,7 +157,7 @@ function buildView(row: AuditRow): AuditView {
   return {
     row, title: mapped.title, category: mapped.category,
     categoryLabel: CATEGORY_LABELS[mapped.category] || CATEGORY_LABELS.other,
-    entityLabel, description, actor, warehouse, quantity, result,
+    entityLabel, objectLabel, description, actor, warehouse, quantity, result,
     date, dateLabel, technicalAction: action || 'No disponible',
     technicalEntity: entity || 'No disponible',
     entityId: textValue(row.entity_id) || 'No disponible'
@@ -192,7 +192,7 @@ export default function AuditLogView({
     return views.filter((item) => {
       const searchable = [
         item.title, item.description, item.actor, item.warehouse,
-        item.entityLabel, item.entityId, item.technicalAction, item.technicalEntity,
+        item.entityLabel, item.objectLabel, item.entityId, item.technicalAction, item.technicalEntity,
         JSON.stringify(item.row.before_data || {}), JSON.stringify(item.row.after_data || {})
       ].join(' ').toLocaleLowerCase('es-CL');
       const day = item.date ? item.date.toISOString().slice(0, 10) : '';
@@ -222,7 +222,7 @@ export default function AuditLogView({
     const header = ['Fecha y hora', 'Operación', 'Descripción', 'Producto o pedido', 'Responsable', 'Bodega / ubicación', 'Cantidad', 'Resultado'];
     const lines = filtered.map((item) => [
       item.dateLabel, item.title, item.description,
-      item.entityId === 'No disponible' ? item.entityLabel : item.entityLabel + ' · ' + item.entityId,
+      item.objectLabel,
       item.actor, item.warehouse, item.quantity, item.result
     ]);
     const csv = '\uFEFF' + [header, ...lines].map((line) => line.map((value) => csvCell(String(value))).join(';')).join('\r\n');
@@ -290,7 +290,7 @@ export default function AuditLogView({
                     <td><span className="audit-date">{item.dateLabel}</span></td>
                     <td><span className={'audit-operation audit-' + item.category}>{item.title}</span></td>
                     <td className="audit-description">{item.description}</td>
-                    <td>{item.entityLabel}{item.row.entity_id ? <small className="audit-secondary-value">Referencia registrada</small> : null}</td>
+                    <td>{item.objectLabel}<small className="audit-secondary-value">{item.entityId !== 'No disponible' ? 'Referencia registrada' : 'Sin referencia adicional'}</small></td>
                     <td><span className="audit-person"><UserRound size={14} /> {item.actor}</span></td>
                     <td>{item.warehouse}</td>
                     <td>{item.quantity}</td>
@@ -322,7 +322,7 @@ export default function AuditLogView({
               <div><span>Responsable</span><b>{selected.actor}</b></div>
               <div><span>Tipo de registro</span><b>{selected.entityLabel}</b></div>
               <div><span>Bodega / ubicación</span><b>{selected.warehouse}</b></div>
-              <div><span>Producto o pedido</span><b>{selected.entityId !== 'No disponible' ? selected.entityLabel + ' · ' + selected.entityId : 'No disponible'}</b></div>
+              <div><span>Producto o pedido</span><b>{selected.objectLabel}</b></div>
               <div><span>Cantidad</span><b>{selected.quantity}</b></div>
               <div><span>Resultado</span><b>{selected.result}</b></div>
               <div><span>Identificador del registro</span><b>{textValue(selected.row.id) || 'No disponible'}</b></div>
