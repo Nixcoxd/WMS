@@ -5,7 +5,7 @@ import * as XLSX from 'xlsx';
 import {buildInventoryExportRows,buildInventorySummary} from '@/lib/inventory-export.mjs';
 import UserAdmin from '@/components/UserAdmin';
 import ExcelImport from '@/components/ExcelImport';
-import Warehouse3D from '@/components/Warehouse3D';
+import Warehouse3D from '@/components/Warehouse3DSafe';
 import Labels from '@/components/Labels';
 import Scanner from '@/components/Scanner';
 import Receiving from '@/components/Receiving';
