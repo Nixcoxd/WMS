@@ -24,7 +24,7 @@ const permissionKeys=new Set([
 'inventory.view','products.view','products.create','products.edit','products.adjust','products.trace','products.export',
 'receipts.view','receipts.create','receipts.confirm','receipts.edit','receipts.history',
 'orders.view','orders.create','orders.edit','orders.approve','orders.cancel','orders.status',
-'picking.view','picking.prepare','picking.confirm','dispatches.create','dispatches.confirm','dispatches.guide','dispatches.history',
+'picking.view','picking.prepare','picking.confirm','picking.assign','dispatches.create','dispatches.confirm','dispatches.guide','dispatches.history',
 'movements.view','movements.transfer','movements.confirm','movements.history',
 'counts.view','counts.create','counts.record','counts.post','reports.view','reports.export','audit.view',
 'locations.view','locations.create','locations.manage','settings.manage','logistic_units.view','logistic_units.create'
