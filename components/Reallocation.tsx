@@ -1,8 +1,10 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { ArrowDown, ArrowLeftRight, CheckCircle2, ClipboardList, LoaderCircle, MapPin, Package, RefreshCw, Search, Warehouse } from 'lucide-react';
+import { ArrowDown, CheckCircle2, ClipboardList, LoaderCircle, MapPin, Package, RefreshCw, Search, Warehouse } from 'lucide-react';
 
+// La API WMS devuelve relaciones PostgREST dinámicas; el acceso se centraliza en relation().
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Row = Record<string, any>;
 const fmt = (value: unknown) => Number(value || 0).toLocaleString('es-CL', { maximumFractionDigits: 3 });
 const relation = (value: unknown): Row => Array.isArray(value) ? value[0] || {} : value && typeof value === 'object' ? value as Row : {};
@@ -61,6 +63,8 @@ export default function Reallocation() {
   const samePosition = destinationWarehouse === selected?.warehouse_id && destinationLocation === selected?.location_id;
   const valid = !!selected && !!destination && !samePosition && requested > 0 && requested <= available && Number.isFinite(requested);
 
+  // El efecto solo reinicia el formulario cuando cambia el identificador seleccionado.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   useEffect(() => {
     if (!selected) return;
     setDestinationWarehouse(String(selected.warehouse_id || ''));
