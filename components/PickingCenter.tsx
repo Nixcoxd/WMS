@@ -5,6 +5,7 @@ import {Activity,AlertTriangle,CheckCircle2,ClipboardList,PackageCheck,RefreshCw
 import OrderPicking from '@/components/OrderPicking';
 import DispatchGuide from '@/components/DispatchGuide';
 
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Row=Record<string,any>;
 type Guide=Row;
 const statusLabel:Record<string,string>={draft:'Borrador',reserved:'Pendiente',picking:'En preparación',ready:'Preparado',dispatched:'Despachado',cancelled:'Cancelado'};
