@@ -6,6 +6,7 @@ import {
   RefreshCw, Search, ShieldCheck, UserRound, X
 } from 'lucide-react';
 
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
 type AuditRow = Record<string, any>;
 type AuditView = {
   row: AuditRow;
