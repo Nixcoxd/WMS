@@ -14,20 +14,49 @@ const number = (value: unknown) => Number(value ?? 0) || 0;
 const relation = (value: unknown): Row => Array.isArray(value) ? value[0] || {} : value && typeof value === 'object' ? value as Row : {};
 const norm = (value: string) => value.trim().toLocaleLowerCase('es-CL');
 
+let threePromise: Promise<ThreeApi> | null = null;
+
 function loadThree(): Promise<ThreeApi> {
   if (window.THREE) return Promise.resolve(window.THREE);
-  return new Promise((resolve, reject) => {
+  if (threePromise) return threePromise;
+
+  threePromise = new Promise((resolve, reject) => {
     const existing = document.querySelector<HTMLScriptElement>('script[data-wms-three]');
     const script = existing || document.createElement('script');
-    const done = () => window.THREE ? resolve(window.THREE) : reject(new Error('No se pudo iniciar el motor 3D.'));
-    script.addEventListener('load', done, { once: true });
-    script.addEventListener('error', () => reject(new Error('No se pudo cargar Three.js. Revisa la conexión y vuelve a intentar.')), { once: true });
+    let settled = false;
+    const finish = (error?: Error) => {
+      if (settled) return;
+      settled = true;
+      window.clearTimeout(timeout);
+      script.removeEventListener('load', onLoad);
+      script.removeEventListener('error', onError);
+      if (window.THREE) resolve(window.THREE);
+      else {
+        threePromise = null;
+        reject(error || new Error('Three.js se cargó, pero no publicó su motor en window.THREE.'));
+      }
+    };
+    const onLoad = () => finish();
+    const onError = () => finish(new Error('No se pudo cargar Three.js desde el CDN. Comprueba la conexión o el bloqueo de contenido del navegador.'));
+    const timeout = window.setTimeout(() => finish(new Error('La carga de Three.js superó el tiempo de espera.')), 12000);
+
+    if (window.THREE) { finish(); return; }
+    script.addEventListener('load', onLoad);
+    script.addEventListener('error', onError);
     if (!existing) {
       script.dataset.wmsThree = 'true';
+      script.async = true;
       script.src = 'https://cdnjs.cloudflare.com/ajax/libs/three.js/0.149.0/three.min.js';
       document.head.appendChild(script);
-    } else if (window.THREE) done();
+    } else if (script.dataset.wmsLoaded === 'true' || script.readyState === 'complete') {
+      finish();
+    }
+    script.addEventListener('load', () => { script.dataset.wmsLoaded = 'true'; }, { once: true });
+  }).catch((error) => {
+    threePromise = null;
+    throw error;
   });
+  return threePromise;
 }
 
 export default function Warehouse3D() {
@@ -126,7 +155,9 @@ export default function Warehouse3D() {
         renderer.shadowMap.enabled = true;
         renderer.shadowMap.type = THREE.PCFSoftShadowMap;
         renderer.outputEncoding = THREE.sRGBEncoding;
-        root.replaceChildren(renderer.domElement);
+        // React owns the scene host; Three.js owns only the canvas it appends.
+        // Avoid replaceChildren(), which can race React's DOM lifecycle on Safari/iOS.
+        root.appendChild(renderer.domElement);
         const hemi = new THREE.HemisphereLight(0xffffff, 0x9aa9a6, 2.1); scene.add(hemi);
         const sun = new THREE.DirectionalLight(0xffffff, 2.2); sun.position.set(25, 55, 30); sun.castShadow = true; scene.add(sun);
         const floor = new THREE.Mesh(new THREE.PlaneGeometry(220, 180), new THREE.MeshStandardMaterial({ color: 0xdde6e3, roughness: 0.94 }));
@@ -207,11 +238,38 @@ export default function Warehouse3D() {
           if (hit?.object.userData?.location) setSelected(hit.object.userData.location);
         };
         renderer.domElement.addEventListener('pointerdown', down); renderer.domElement.addEventListener('pointermove', move); renderer.domElement.addEventListener('pointerup', up); renderer.domElement.addEventListener('pointercancel', up); renderer.domElement.addEventListener('click', click); renderer.domElement.addEventListener('wheel', wheel, { passive: true });
-        const resize = () => { if (!root.clientWidth) return; camera.aspect = root.clientWidth / Math.max(root.clientHeight, 1); camera.updateProjectionMatrix(); renderer.setSize(root.clientWidth, root.clientHeight); };
+        const resize = () => {
+          const width = root.clientWidth;
+          const height = root.clientHeight;
+          if (!width || !height) return;
+          camera.aspect = width / height;
+          camera.updateProjectionMatrix();
+          renderer.setSize(width, height);
+        };
         window.addEventListener('resize', resize);
+        const resizeObserver = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(resize) : null;
+        resizeObserver?.observe(root);
+        resize();
         const animate = () => { rendererApi.frame = requestAnimationFrame(animate); renderer.render(scene, camera); };
         animate(); setEngineBusy(false);
-        cleanup = () => { cancelAnimationFrame(rendererApi.frame); window.removeEventListener('resize', resize); renderer.domElement.removeEventListener('pointerdown', down); renderer.domElement.removeEventListener('pointermove', move); renderer.domElement.removeEventListener('pointerup', up); renderer.domElement.removeEventListener('pointercancel', up); renderer.domElement.removeEventListener('click', click); renderer.domElement.removeEventListener('wheel', wheel); renderer.dispose(); scene.traverse((item: any) => { item.geometry?.dispose?.(); }); root.replaceChildren(); };
+        cleanup = () => {
+          cancelAnimationFrame(rendererApi.frame);
+          resizeObserver?.disconnect();
+          window.removeEventListener('resize', resize);
+          renderer.domElement.removeEventListener('pointerdown', down);
+          renderer.domElement.removeEventListener('pointermove', move);
+          renderer.domElement.removeEventListener('pointerup', up);
+          renderer.domElement.removeEventListener('pointercancel', up);
+          renderer.domElement.removeEventListener('click', click);
+          renderer.domElement.removeEventListener('wheel', wheel);
+          scene.traverse((item: any) => {
+            item.geometry?.dispose?.();
+            if (Array.isArray(item.material)) item.material.forEach((material: any) => material.dispose?.());
+            else item.material?.dispose?.();
+          });
+          renderer.dispose();
+          if (renderer.domElement.parentElement === root) root.removeChild(renderer.domElement);
+        };
       } catch (cause) { if (!cancelled) { setEngineError(cause instanceof Error ? cause.message : 'Error al iniciar la vista 3D.'); setEngineBusy(false); } }
     };
     void setup();
