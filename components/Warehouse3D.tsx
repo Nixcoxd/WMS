@@ -98,6 +98,7 @@ export default function Warehouse3D() {
       const target = mesh.position.clone();
       api.controls.target.set(target.x, target.y, target.z);
       api.camera.position.set(target.x + 12, target.y + 9, target.z + 15);
+      api.camera.lookAt(target);
       setSelected(location);
     }
   }, []);
