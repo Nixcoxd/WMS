@@ -151,7 +151,9 @@ export default function Warehouse3D() {
             const loc = locByCode.get(code);
             const x = centerX - width / 2 + ((band - 0.5) / bandCount) * width;
             const y = 0.56 + (level - 1) * 1.12;
-            const slotRows = loc ? byLocation.get(text(loc.id)) || [] : [];\n            const needsReview = slotRows.some((row) => number(row.reserved_units) > 0 || (row.expires_on && new Date(row.expires_on).getTime() < Date.now()));\n            const mesh = new THREE.Mesh(box, !loc ? materials.missing : needsReview ? materials.review : slotRows.length ? materials.occupied : materials.free);
+            const slotRows = loc ? byLocation.get(text(loc.id)) || [] : [];
+            const needsReview = slotRows.some((row) => number(row.reserved_units) > 0 || (row.expires_on && new Date(row.expires_on).getTime() < Date.now()));
+            const mesh = new THREE.Mesh(box, !loc ? materials.missing : needsReview ? materials.review : slotRows.length ? materials.occupied : materials.free);
             mesh.position.set(x, y, centerZ); mesh.castShadow = true; mesh.receiveShadow = true;
             mesh.userData = { location: loc || null, code, rackNo, band, level };
             scene.add(mesh);
@@ -162,7 +164,16 @@ export default function Warehouse3D() {
         addRack(17, 24, 0, -20);
         const floorZone = new THREE.Mesh(new THREE.BoxGeometry(13, 0.16, 9), new THREE.MeshStandardMaterial({ color: 0xd5b26d, roughness: 0.8 }));
         floorZone.position.set(0, 0.05, -34); floorZone.receiveShadow = true; floorZone.userData = { floor: true }; scene.add(floorZone);
-        if (floorLocation) {\n          const marker = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.7, 2.2), floorRows.length ? materials.occupied : materials.free);\n          marker.position.set(0, 0.6, -34); marker.userData = { location: floorLocation, code: text(floorLocation.code), floor: true }; scene.add(marker); objects.set(text(floorLocation.id), marker);\n        }\n        if (legacyFloorLocation) {\n          const legacyZone = new THREE.Mesh(new THREE.BoxGeometry(9, 0.16, 7), new THREE.MeshStandardMaterial({ color: 0xb7c2c0, roughness: 0.85 }));\n          legacyZone.position.set(18, 0.04, -34); scene.add(legacyZone);\n          const marker = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.7, 2.2), legacyFloorRows.length ? materials.occupied : materials.free);\n          marker.position.set(18, 0.6, -34); marker.userData = { location: legacyFloorLocation, code: text(legacyFloorLocation.code), floor: true }; scene.add(marker); objects.set(text(legacyFloorLocation.id), marker);\n        }
+        if (floorLocation) {
+          const marker = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.7, 2.2), floorRows.length ? materials.occupied : materials.free);
+          marker.position.set(0, 0.6, -34); marker.userData = { location: floorLocation, code: text(floorLocation.code), floor: true }; scene.add(marker); objects.set(text(floorLocation.id), marker);
+        }
+        if (legacyFloorLocation) {
+          const legacyZone = new THREE.Mesh(new THREE.BoxGeometry(9, 0.16, 7), new THREE.MeshStandardMaterial({ color: 0xb7c2c0, roughness: 0.85 }));
+          legacyZone.position.set(18, 0.04, -34); scene.add(legacyZone);
+          const marker = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.7, 2.2), legacyFloorRows.length ? materials.occupied : materials.free);
+          marker.position.set(18, 0.6, -34); marker.userData = { location: legacyFloorLocation, code: text(legacyFloorLocation.code), floor: true }; scene.add(marker); objects.set(text(legacyFloorLocation.id), marker);
+        }
         const rendererApi = { renderer, scene, camera, controls: { target: new THREE.Vector3(0, 0, 0) }, raycaster: new THREE.Raycaster(), pointer: new THREE.Vector2(), objects, frame: 0 };
         engine.current = rendererApi;
         let dragging = false, lastX = 0, lastY = 0, theta = Math.atan2(camera.position.x, camera.position.z), phi = Math.acos(camera.position.y / camera.position.length()), radius = camera.position.length();
@@ -200,11 +211,18 @@ export default function Warehouse3D() {
     if (!selected || !engine.current) return;
     const selectedId = text(selected.id);
     engine.current.objects.forEach((mesh, id) => {
-      const rows = byLocation.get(id) || [];\n      const review = rows.some((row) => number(row.reserved_units) > 0 || (row.expires_on && new Date(row.expires_on).getTime() < Date.now()));\n      mesh.material = id === selectedId ? new (window.THREE as any).MeshStandardMaterial({ color: 0x287be0, emissive: 0x153f80 }) : review ? new (window.THREE as any).MeshStandardMaterial({ color: 0xe8b34e }) : rows.length ? new (window.THREE as any).MeshStandardMaterial({ color: 0x35a77b }) : new (window.THREE as any).MeshStandardMaterial({ color: 0xc5d1cf });
+      const rows = byLocation.get(id) || [];
+      const review = rows.some((row) => number(row.reserved_units) > 0 || (row.expires_on && new Date(row.expires_on).getTime() < Date.now()));
+      mesh.material = id === selectedId ? new (window.THREE as any).MeshStandardMaterial({ color: 0x287be0, emissive: 0x153f80 }) : review ? new (window.THREE as any).MeshStandardMaterial({ color: 0xe8b34e }) : rows.length ? new (window.THREE as any).MeshStandardMaterial({ color: 0x35a77b }) : new (window.THREE as any).MeshStandardMaterial({ color: 0xc5d1cf });
     });
   }, [selected, byLocation]);
 
-  useEffect(() => {\n    const visible = new Set(filteredLocations.map((location) => text(location.id)));\n    engine.current?.objects.forEach((mesh, id) => { mesh.visible = visible.has(id); });\n  }, [filteredLocations]);\n\n  const chooseView = (view: string) => {
+  useEffect(() => {
+    const visible = new Set(filteredLocations.map((location) => text(location.id)));
+    engine.current?.objects.forEach((mesh, id) => { mesh.visible = visible.has(id); });
+  }, [filteredLocations]);
+
+  const chooseView = (view: string) => {
     setCameraView(view);
     const api = engine.current;
     if (!api) return;
