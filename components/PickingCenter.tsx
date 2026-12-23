@@ -37,8 +37,7 @@ export default function PickingCenter(){
  useEffect(()=>{void load();},[load]);
 
  const canPrepare=profile?.role==='admin_principal'||profile?.permissions?.['picking.prepare']===true||profile?.permissions?.['dispatches.confirm']===true;
- const canConfirm=profile?.role==='admin_principal'||profile?.permissions?.['picking.confirm']===true;
- const canDispatch=profile?.role==='admin_principal'||profile?.permissions?.['dispatches.confirm']===true;
+  const canDispatch=profile?.role==='admin_principal'||profile?.permissions?.['dispatches.confirm']===true;
  const isSupervisor=profile?.role==='admin_principal'||profile?.role==='supervisor'||profile?.permissions?.['orders.view']===true;
  const stats=useMemo(()=>({
   pending:orders.filter(o=>o.status==='reserved').length,
