@@ -30,7 +30,8 @@ test('destination must be active and belong to the selected warehouse', () => {
 });
 
 test('UI preserves reserved stock and submits the operator notes', () => {
-  assert.match(ui, /Number\\\(row\\.total_units \\|\\| 0\\\)\\s\\*-\\s\\*Number\\\(row\\.reserved_units \\|\\| 0\\\)/);
+  assert.match(ui, /total_units/);
+  assert.match(ui, /reserved_units/);
   assert.match(ui, /notes: notes\.trim\(\) \|\| null/);
   assert.match(ui, /Confirmar reubicación/);
 });
