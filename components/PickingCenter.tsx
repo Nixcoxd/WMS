@@ -36,7 +36,8 @@ export default function PickingCenter(){
  },[]);
  useEffect(()=>{void load();},[load]);
 
- const canPrepare=profile?.role==='admin_principal'||profile?.permissions?.['picking.prepare']===true||profile?.permissions?.['dispatches.confirm']===true;
+ const canStart=profile?.role==='admin_principal'||profile?.permissions?.['picking.prepare']===true;
+ const canContinue=profile?.role==='admin_principal'||profile?.permissions?.['picking.confirm']===true;
   const canDispatch=profile?.role==='admin_principal'||profile?.permissions?.['dispatches.confirm']===true;
  const isSupervisor=profile?.role==='admin_principal'||profile?.role==='supervisor'||profile?.permissions?.['orders.view']===true;
  const stats=useMemo(()=>({
@@ -79,7 +80,7 @@ export default function PickingCenter(){
      const picked=allocations.reduce((n:number,a:Row)=>n+Number(a.picked_quantity||0),0);
      const reserved=allocations.reduce((n:number,a:Row)=>n+Number(a.reserved_quantity||0),0);
      const confirmed=allocations.filter((a:Row)=>a.confirmed).length;
-     const canOpen=(order.status==='reserved'||order.status==='picking')&&canPrepare||(order.status==='ready'&&canDispatch);
+     const canOpen=(order.status==='reserved'&&canStart)||(order.status==='picking'&&canContinue)||(order.status==='ready'&&canDispatch);
      return <article className="picking-order-card" key={order.id}>
       <div className="picking-order-main"><div className="picking-order-title"><b>{order.order_no}</b><span className={'picking-status status-'+order.status}>{statusLabel[order.status]||order.status}</span></div><h3>{order.customer||'Cliente sin nombre'}</h3><p>{order.wms_warehouses?.code||'—'} · {order.wms_warehouses?.name||'Almacén'} <span>→</span> {order.destination||'Destino no indicado'}</p><small>Creado: {order.created_at?new Date(order.created_at).toLocaleString('es-CL'):'—'}</small></div>
       <div className="picking-order-progress"><div className="picking-progress-label"><span>Avance recogido</span><b>{fmt(picked)} / {fmt(reserved)}</b></div><div className="picking-progress-track"><i style={{width:(reserved?Math.min(100,picked/reserved*100):0)+'%'}}/></div><small>{confirmed} de {allocations.length} asignaciones confirmadas · {lines.length} líneas</small></div>
