@@ -148,7 +148,8 @@ export default function Warehouse3D() {
         scene.background = new THREE.Color(0xf1f6f6);
         scene.fog = new THREE.Fog(0xf1f6f6, 90, 220);
         const camera = new THREE.PerspectiveCamera(48, root.clientWidth / Math.max(root.clientHeight, 1), 0.1, 500);
-        camera.position.set(42, 38, 58);
+        camera.position.set(24, 30, 56.75);
+        camera.lookAt(0, 0, -5.25);
         const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false });
         renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.8));
         renderer.setSize(root.clientWidth, root.clientHeight);
@@ -173,7 +174,6 @@ export default function Warehouse3D() {
           missing: new THREE.MeshStandardMaterial({ color: 0x899592, transparent: true, opacity: 0.2, wireframe: true }),
           selected: new THREE.MeshStandardMaterial({ color: 0x287be0, emissive: 0x153f80, roughness: 0.5 }),
         };
-        const box = new THREE.BoxGeometry(0.92, 0.72, 0.82);
         const postGeo = new THREE.BoxGeometry(0.14, 5.8, 0.14);
         const addBeam = (x: number, y: number, z: number, width: number, material = materials.beam) => { const m = new THREE.Mesh(new THREE.BoxGeometry(width, 0.12, 0.12), material); m.position.set(x, y, z); m.castShadow = true; scene.add(m); };
         const addPost = (x: number, y: number, z: number) => { const m = new THREE.Mesh(postGeo, materials.frame); m.position.set(x, y, z); m.castShadow = true; scene.add(m); };
@@ -245,7 +245,7 @@ export default function Warehouse3D() {
           const marker = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.7, 2.2), legacyFloorRows.length ? materials.occupied : materials.free);
           marker.position.set(18, 0.6, -34); marker.userData = { location: legacyFloorLocation, code: text(legacyFloorLocation.code), floor: true }; scene.add(marker); objects.set(text(legacyFloorLocation.id), marker);
         }
-        const rendererApi = { renderer, scene, camera, controls: { target: new THREE.Vector3(0, 0, 0) }, raycaster: new THREE.Raycaster(), pointer: new THREE.Vector2(), objects, frame: 0 };
+        const rendererApi = { renderer, scene, camera, controls: { target: new THREE.Vector3(0, 0, -5.25) }, raycaster: new THREE.Raycaster(), pointer: new THREE.Vector2(), objects, frame: 0 };
         engine.current = rendererApi;
         let dragging = false, lastX = 0, lastY = 0, theta = Math.atan2(camera.position.x, camera.position.z), phi = Math.acos(camera.position.y / camera.position.length()), radius = camera.position.length();
         const syncOrbit = () => {
