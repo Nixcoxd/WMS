@@ -50,6 +50,6 @@ test('scanner RLS exposes related master records to the same operational read pe
     assert.match(policies, new RegExp('create policy '+table+'_permission_read', 'i'));
   }
   for (const permission of ['inventory.view','picking.view','picking.prepare','picking.confirm','movements.transfer']) {
-    assert.match(policies, new RegExp("wms_has_permission\\('"+permission.replaceAll('.','\\\\.')+"'\\)", 'i'));
+    assert.ok(policies.includes(`public.wms_has_permission('${permission}')`));
   }
 });
