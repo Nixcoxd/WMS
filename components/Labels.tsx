@@ -33,8 +33,8 @@ export default function Labels(){
  const clearFilters=()=>{setCodeFilter('');setLotFilter('');setLocationFilter('all');};
  const hasFilters=Boolean(codeFilter||lotFilter||locationFilter!=='all');
  return <section className="labels-module">
-  <div className="labels-toolbar"><div className="labels-heading"><div className="labels-icon"><Tag size={22}/></div><div><span className="eyebrow">IDENTIFICACIÓN Y TRAZABILIDAD</span><h2>Etiquetas de pallets y ubicaciones</h2><p>QR con SSCC registrado · una etiqueta por acción · formato 75 × 50 mm.</p></div></div><div className="labels-actions"><button className="secondary-button" onClick={()=>void load()} disabled={busy}><RefreshCw size={14}/> Actualizar</button></div></div>
-  <div className="labels-counts"><span><QrCodeIcon size={16}/><b>{filteredProducts.length}</b> pallets visibles</span><span><MapPin size={16}/><b>{filteredLocations.length}</b> ubicaciones visibles</span><span><Printer size={16}/><b>75 × 50 mm</b> impresión individual</span></div>
+  <div className="labels-toolbar"><div className="labels-heading"><div className="labels-icon"><Tag size={22}/></div><div><span className="eyebrow">IDENTIFICACIÓN Y TRAZABILIDAD</span><h2>Etiquetas de pallets y ubicaciones</h2><p>QR con SSCC registrado · una etiqueta por acción · formato 95 × 70 mm.</p></div></div><div className="labels-actions"><button className="secondary-button" onClick={()=>void load()} disabled={busy}><RefreshCw size={14}/> Actualizar</button></div></div>
+  <div className="labels-counts"><span><QrCodeIcon size={16}/><b>{filteredProducts.length}</b> pallets visibles</span><span><MapPin size={16}/><b>{filteredLocations.length}</b> ubicaciones visibles</span><span><Printer size={16}/><b>95 × 70 mm</b> impresión individual</span></div>
   <section className="labels-filter-panel" aria-label="Filtros de etiquetas">
    <label><span>Código / SKU / SSCC</span><div className="labels-filter-input"><Search size={15}/><input value={codeFilter} onChange={e=>setCodeFilter(e.target.value)} placeholder="Buscar código, SKU o SSCC…"/></div></label>
    <label><span>Lote</span><input value={lotFilter} onChange={e=>setLotFilter(e.target.value)} placeholder="Filtrar por lote…"/></label>
@@ -42,11 +42,11 @@ export default function Labels(){
    <button type="button" className="secondary-button labels-clear-filters" onClick={clearFilters} disabled={!hasFilters}><X size={14}/> Limpiar filtros</button>
   </section>
   {error&&<div className="auth-error">{error}</div>}
-  {busy?<div className="empty-state">Cargando unidades logísticas y posiciones…</div>:<div className="labels-print-area">
+  {busy?<div className="empty-state">Cargando unidades logísticas y posiciones…</div>:<div className={`labels-print-area ${filteredProducts.some(x=>x.id===printTarget)?'is-pallet-print':''}`}>
    {filteredProducts.length>0&&<><h3 className="labels-section-title">Pallets / unidades logísticas</h3><div className="labels-grid">{filteredProducts.map(x=><article className={`wms-print-label product-print-label ${printTarget===x.id?'is-print-target':''}`} key={x.id}>
     <div className="print-label-body"><div className="print-qr-panel"><QrCode value={x.sscc}/><div className="print-sscc"><b>{x.sscc}</b></div></div><div className="print-label-info">
      <div className="print-product-name">{x.description}</div>
-     <div className="print-label-grid"><div className="print-label-lot"><small>LOTE</small><b style={{fontSize:x.lot.length>22?'12pt':x.lot.length>16?'16pt':x.lot.length>11?'19pt':'23pt'}}>{x.lot||'—'}</b></div><div><small>SKU</small><b>{x.sku||'—'}</b></div><div><small>UNIDADES</small><b>{x.quantity||'—'}</b></div></div>
+     <div className="print-label-grid"><div className="print-label-lot"><small>LOTE</small><b style={{fontSize:x.lot.length>26?'17pt':x.lot.length>20?'20pt':x.lot.length>14?'24pt':x.lot.length>9?'28pt':'32pt'}}>{x.lot||'—'}</b></div><div><small>SKU</small><b>{x.sku||'—'}</b></div><div><small>UNIDADES</small><b>{x.quantity||'—'}</b></div></div>
     </div></div>
     <button type="button" className="primary-button label-print-one" onClick={()=>printOne(x.id)}><Printer size={14}/> Imprimir esta etiqueta</button>
    </article>)}</div></>}
