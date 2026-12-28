@@ -688,7 +688,6 @@
   box-shadow:none!important;background:#fff!important;color:#111!important;
   break-after:avoid!important;page-break-after:avoid!important;break-inside:avoid!important;page-break-inside:avoid!important
  }
- .labels-module .location-print-label{display:none!important}
  .labels-module .labels-section-title,.labels-module .label-print-one{display:none!important}
  .labels-module .product-print-label .print-label-body{grid-template-columns:27mm minmax(0,1fr)!important;gap:1mm!important;width:100%!important;height:100%!important}
  .labels-module .product-print-label .print-qr-svg{width:26mm!important;height:26mm!important}
