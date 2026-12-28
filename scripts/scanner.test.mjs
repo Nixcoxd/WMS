@@ -48,3 +48,11 @@ test('scanner requests camera automatically when the module opens and gives scan
   assert.match(source,/oscillator\.frequency\.setValueAtTime\(880/);
   assert.match(source,/navigator\.vibrate\?\.\(70\)/);
 });
+
+test('scanner delegates identification to exact resolver and never normalizes scanned values',()=>{
+  assert.match(source,/resolveBarcode\(value,\{locations,inventory,products\}\)/);
+  assert.match(source,/const normalized=value;/);
+  assert.doesNotMatch(source,/raw\.trim\(\).*toUpperCase|\.toUpperCase\(\)===value/);
+  assert.match(source,/kind==='ambiguous'/);
+  assert.match(source,/kind==='lot'/);
+});
