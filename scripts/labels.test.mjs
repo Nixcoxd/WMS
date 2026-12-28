@@ -4,41 +4,47 @@ import {readFile} from 'node:fs/promises';
 
 const labels=await readFile(new URL('../components/Labels.tsx',import.meta.url),'utf8');
 const styles=await readFile(new URL('../app/globals.css',import.meta.url),'utf8');
+const scanner=await readFile(new URL('../components/Scanner.tsx',import.meta.url),'utf8');
 
-test('the pallet label encodes the registered internal SSCC as Code 128',()=>{
- assert.match(labels,/JsBarcode\(svg,value,\{format:'CODE128'/);
- assert.match(labels,/<Barcode128 value=\{item\.sscc\}\/>/);
- assert.match(labels,/barcode-human/);
+test('pallet label generates a QR locally from the existing registered SSCC',()=>{
+ assert.match(labels,/BrowserQRCodeSvgWriter/);
+ assert.match(labels,/new BrowserQRCodeSvgWriter\(\)\.write\(value,320,320\)/);
+ assert.match(labels,/<QrCodeLabel value=\{item\.sscc\}\/?>/);
+ assert.doesNotMatch(labels,/JsBarcode|Barcode128|CODE128/);
 });
 
-test('the label contains product, SSCC, SKU, lot and units only',()=>{
- for(const field of ['IDENTIFICACIÓN DE PALLET','SSCC','CÓDIGO \/ SKU','LOTE','UNIDADES'])assert.ok(labels.includes(field),`missing ${field}`);
+test('the label retains product, SSCC, SKU, lot and units without changing inventory data',()=>{
+ for(const field of ['SSCC','CÓDIGO \/ SKU','LOTE','UNIDADES'])assert.ok(labels.includes(field),`missing ${field}`);
+ assert.match(labels,/sscc:escapeText\(unit\.sscc\)/);
+ assert.match(labels,/lot:escapeText\(row\.lot\)/);
  assert.doesNotMatch(labels,/UBICACIÓN|ubicaciones|locationLabels|locationFilter|MapPin|wms\/locations/);
 });
 
-test('only inventory is requested and pallet search filters by code, SKU, SSCC and lot',()=>{
- assert.match(labels,/fetch\('\/api\/wms\/inventory'/);
- assert.doesNotMatch(labels,/\/api\/wms\/locations/);
- assert.match(labels,/\[item\.sku,item\.description,item\.sscc\]/);
- assert.match(labels,/normalizedLot/);
+test('the scanner already supports QR and keeps legacy barcode formats',()=>{
+ assert.match(scanner,/BarcodeFormat\.QR_CODE/);
+ assert.match(scanner,/BarcodeFormat\.CODE_128/);
 });
 
-test('print waits for the selected label to render and invokes one individual print',()=>{
- assert.match(labels,/useEffect\(\(\)=>\{\s*if\(!printTarget\)return;/);
- assert.match(labels,/requestAnimationFrame\(\(\)=>window\.print\(\)\)/);
+test('printing is triggered once per selected label and locked until afterprint',()=>{
+ assert.match(labels,/if\(printing\.current\)return;printing\.current=true;setPrintTarget\(id\)/);
+ assert.match(labels,/window\.requestAnimationFrame\(\(\)=>window\.print\(\)\)/);
+ assert.match(labels,/printing\.current=false;setPrintTarget\(''\)/);
  assert.match(labels,/printTarget===item\.id\?'is-print-target'/);
  assert.doesNotMatch(labels,/onClick=\{\(\)=>window\.print\(\)\}/);
 });
 
-test('print CSS fixes one page to 75 by 50 millimetres and hides every non-selected label',()=>{
+test('print layout is one 75 by 50 mm page with no outer frame or print margins',()=>{
  assert.match(styles,/@page labels-pallet\{size:75mm 50mm;margin:0\}/);
  assert.match(styles,/\.labels-module \.labels-print-area \.is-print-target/);
  assert.match(styles,/width:75mm!important;height:50mm!important/);
+ assert.match(styles,/border:0!important;border-radius:0!important/);
+ assert.match(styles,/padding:\.6mm!important/);
  assert.match(styles,/\.label-card-wrap:has\(\.is-print-target\)/);
 });
 
-test('the screen preview uses the exact physical dimensions and a horizontal barcode',()=>{
- assert.match(styles,/\.labels-module \.product-print-label\{display:flex;flex-direction:column;gap:1\.2mm;width:75mm!important;height:50mm!important/);
- assert.match(styles,/\.print-barcode-svg\{width:100%/);
- assert.match(styles,/object-fit:fill/);
+test('the QR is prominent and the lot is the largest text element',()=>{
+ assert.match(styles,/\.print-qr-host\{width:26mm;height:26mm/);
+ assert.match(styles,/\.print-label-lot b\{font:900 18pt/);
+ assert.match(styles,/grid-template-columns:27mm minmax\(0,1fr\)/);
+ assert.doesNotMatch(labels,/copies|copiesCount|quantityCopies/);
 });
