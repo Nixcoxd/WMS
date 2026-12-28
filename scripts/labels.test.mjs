@@ -75,8 +75,8 @@ test('print dialog is invoked synchronously from the user click using an isolate
  assert.ok(labels.includes("flushSync(()=>setPrintTarget(id));"));
  assert.ok(labels.includes("doc.close();"));
  assert.ok(labels.includes("printWindow.print();"));
- assert.doesNotMatch(labels,/document\\.fonts\\?\\.ready/);
- assert.doesNotMatch(labels,/requestAnimationFrame/);
+ assert.ok(!labels.includes('document.fonts?.ready'));
+ assert.ok(!labels.includes('requestAnimationFrame'));
 });
 test('pallets and location labels select separate named paper sizes',()=>{
  assert.doesNotMatch(styles,/@page wms-label\{size:75mm 50mm/);
@@ -111,7 +111,7 @@ test('locations API paginates beyond the PostgREST 1000-row cap',async()=>{
 
 test('ZXing generates QR matrices for the current stored internal SSCC length range',()=>{
  const writer=new QRCodeWriter();
- for(const sscc of ['ABC123','WMS-000000000000000001']){
+ for(const sscc of ['ABC123','WMS-0000000000000001']){
   const matrix=writer.encode(sscc,BarcodeFormat.QR_CODE,256,256,new Map());
   assert.ok(matrix.getWidth()>0);
   assert.ok(matrix.getHeight()>0);
