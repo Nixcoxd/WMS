@@ -643,3 +643,64 @@
 @media(max-width:1100px){.audit-metrics{grid-template-columns:repeat(3,minmax(0,1fr))}.audit-filters{grid-template-columns:repeat(3,minmax(0,1fr))}.audit-search{grid-column:span 2}}
 @media(max-width:700px){.audit-intro{flex-direction:column;gap:10px}.audit-intro h2{font-size:19px}.audit-live{align-self:flex-start}.audit-metrics{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.audit-metrics article{padding:12px}.audit-metrics article strong{font-size:22px}.audit-toolbar{align-items:flex-start;flex-direction:column}.audit-toolbar-actions{width:100%}.audit-toolbar-actions button{flex:1;justify-content:center}.audit-filters{grid-template-columns:repeat(2,minmax(0,1fr));padding:10px;gap:8px}.audit-search{grid-column:1/-1}.audit-clear{grid-column:1/-1}.audit-table-wrap{display:none}.audit-mobile-list{display:block}.audit-dialog{padding:15px}.audit-detail-grid{grid-template-columns:1fr 1fr}.audit-json-grid{grid-template-columns:1fr}}
 @media(max-width:380px){.audit-metrics{grid-template-columns:1fr 1fr}.audit-detail-grid{grid-template-columns:1fr}.audit-mobile-meta{font-size:9px}.audit-operation{font-size:9px}}
+
+
+/* Etiqueta de pallet QR: sin marco y con lote de lectura prioritaria. */
+.labels-module .product-print-label{
+ border:0!important;border-radius:0!important;box-shadow:none!important;
+ padding:.6mm!important;background:#fff!important;
+}
+.labels-module .product-print-label>.print-label-brand{display:none!important}
+.labels-module .product-print-label .print-label-body{
+ display:grid;grid-template-columns:27mm minmax(0,1fr);align-items:center;
+ gap:1mm;width:100%;height:100%;min-height:0;
+}
+.labels-module .product-print-label .print-qr-panel{
+ display:flex;flex-direction:column;align-items:center;justify-content:center;
+ gap:.5mm;min-width:0;
+}
+.labels-module .product-print-label .print-qr-svg{display:block;width:26mm;height:26mm;shape-rendering:crispEdges}
+.labels-module .product-print-label .print-label-info{display:flex;flex-direction:column;justify-content:center;gap:1mm;min-width:0}
+.labels-module .product-print-label .print-product-name{font:800 7pt/1.05 Arial,sans-serif;max-height:8mm;overflow:hidden;overflow-wrap:anywhere}
+.labels-module .product-print-label .print-sscc{display:flex;align-items:center;justify-content:flex-start;gap:1mm;border:0;padding:0}
+.labels-module .product-print-label .print-sscc small{font:700 5pt Arial,sans-serif}
+.labels-module .product-print-label .print-sscc b{font:800 6pt Arial,sans-serif;overflow-wrap:anywhere}
+.labels-module .product-print-label .print-label-grid{display:grid;grid-template-columns:1fr 1fr;gap:.8mm 1mm}
+.labels-module .product-print-label .print-label-grid div{display:flex;flex-direction:column;gap:0;min-width:0}
+.labels-module .product-print-label .print-label-grid small{font:700 5pt Arial,sans-serif}
+.labels-module .product-print-label .print-label-grid b{font:800 7pt/1.05 Arial,sans-serif;overflow-wrap:anywhere}
+.labels-module .product-print-label .print-label-lot{grid-column:1/-1}
+.labels-module .product-print-label .print-label-lot b{font:900 18pt/.98 Arial,sans-serif;letter-spacing:-.35px}
+@media print{
+ @page wms-label{size:75mm 50mm;margin:0}
+ @page{size:75mm 50mm;margin:0}
+ html,body{width:75mm!important;height:50mm!important;margin:0!important;padding:0!important;background:#fff!important;overflow:hidden!important}
+ body *{visibility:hidden!important}
+ .labels-module,.labels-module .labels-print-area{position:static!important;display:block!important;width:75mm!important;height:50mm!important;max-width:75mm!important;max-height:50mm!important;margin:0!important;padding:0!important;overflow:visible!important;page:wms-label!important}
+ .labels-module .labels-print-area *{visibility:hidden!important}
+ .labels-module .labels-print-area .is-print-target,.labels-module .labels-print-area .is-print-target *{visibility:visible!important}
+ .labels-module .labels-print-area .product-print-label{display:none!important}
+ .labels-module .labels-print-area .product-print-label.is-print-target{
+  position:fixed!important;inset:0 auto auto 0!important;display:flex!important;
+  width:75mm!important;height:50mm!important;min-width:75mm!important;max-width:75mm!important;
+  min-height:50mm!important;max-height:50mm!important;margin:0!important;padding:.6mm!important;
+  gap:0!important;overflow:hidden!important;border:0!important;border-radius:0!important;
+  box-shadow:none!important;background:#fff!important;color:#111!important;
+  break-after:avoid!important;page-break-after:avoid!important;break-inside:avoid!important;page-break-inside:avoid!important
+ }
+ .labels-module .location-print-label{display:none!important}
+ .labels-module .labels-section-title,.labels-module .label-print-one{display:none!important}
+ .labels-module .product-print-label .print-label-body{grid-template-columns:27mm minmax(0,1fr)!important;gap:1mm!important;width:100%!important;height:100%!important}
+ .labels-module .product-print-label .print-qr-svg{width:26mm!important;height:26mm!important}
+ .labels-module .product-print-label .print-qr-panel small{font:700 5pt Arial,sans-serif}
+ .labels-module .product-print-label .print-label-info{gap:1mm!important}
+ .labels-module .product-print-label .print-product-name{font:800 7pt/1.05 Arial,sans-serif!important;max-height:8mm!important}
+ .labels-module .product-print-label .print-sscc{gap:1mm!important;padding:0!important}
+ .labels-module .product-print-label .print-sscc small{font:700 5pt Arial,sans-serif!important}
+ .labels-module .product-print-label .print-sscc b{font:800 6pt Arial,sans-serif!important}
+ .labels-module .product-print-label .print-label-grid{grid-template-columns:1fr 1fr!important;gap:.8mm 1mm!important}
+ .labels-module .product-print-label .print-label-grid small{font:700 5pt Arial,sans-serif!important}
+ .labels-module .product-print-label .print-label-grid b{font:800 7pt/1.05 Arial,sans-serif!important}
+ .labels-module .product-print-label .print-label-lot{grid-column:1/-1!important}
+ .labels-module .product-print-label .print-label-lot b{font:900 18pt/.98 Arial,sans-serif!important;letter-spacing:-.35px!important}
+}
