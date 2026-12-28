@@ -17,7 +17,7 @@ test('pallet label shows QR left and logistics details right with a large lot',(
  assert.match(labels,/className="print-qr-panel"/);
  assert.match(labels,/className="print-label-info"/);
  assert.doesNotMatch(labels,/ALMACÉN \/ POSICIÓN/);
- assert.match(styles,/\.product-print-label \.print-label-body\{[\s\S]*?grid-template-columns:35mm minmax\(0,1fr\)/);
+ assert.match(styles,/\.product-print-label \.print-label-body\{[\s\S]*?grid-template-columns:42mm minmax\(0,1fr\)/);
 });
 
 test('existing A4 print settings remain unchanged and location labels retain their barcode',()=>{
@@ -46,13 +46,24 @@ test('pallet label carries SKU, lot, units and SSCC beneath the large QR without
  assert.match(labels,/className=\"print-label-lot\"/);
 });
 
-test('pallet print area is borderless and uses the full 75 x 50 mm label',()=>{
+test('pallet print area is borderless and uses the full 95 x 70 mm label',()=>{
  assert.match(styles,/\.product-print-label\{\s*border:0!important;border-radius:0!important;box-shadow:none!important/);
  assert.match(styles,/@page\{size:75mm 50mm;margin:0\}/);
- assert.match(styles,/width:75mm!important;height:50mm!important/);
+ assert.match(styles,/width:95mm!important;height:70mm!important/);
  assert.match(styles,/padding:\.45mm!important/);
- assert.match(styles,/\.print-label-lot b\{[\s\S]*?23pt/);
- assert.match(styles,/\.print-qr-svg\{[\s\S]*?width:32mm;height:32mm/);
+ assert.match(styles,/\.print-label-lot b\{[\s\S]*?32pt/);
+ assert.match(styles,/\.print-qr-svg\{[\s\S]*?width:40mm;height:40mm/);
  assert.ok(labels.includes('className="print-sscc"><b>{x.sscc}</b>'));
  assert.ok(labels.includes('fontSize:x.lot.length>22'));
+});
+
+test('pallet label uses a dedicated physical 95 x 70 mm page without changing location-label A4 printing',()=>{
+ assert.match(labels,/formato 95 × 70 mm/);
+ assert.match(labels,/<b>95 × 70 mm<\/b> impresión individual/);
+ assert.match(labels,/is-pallet-print/);
+ assert.match(styles,/@page wms-pallet\{size:95mm 70mm;margin:0\}/);
+ assert.match(styles,/width:95mm!important;height:70mm!important/);
+ assert.match(styles,/\.print-qr-svg\{display:block;width:40mm;height:40mm/);
+ assert.match(styles,/\.print-label-lot b\{display:block;font:900 32pt/);
+ assert.doesNotMatch(styles,/@page\{size:95mm 70mm/);
 });
