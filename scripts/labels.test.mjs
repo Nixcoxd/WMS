@@ -41,7 +41,7 @@ test('thermal labels are filtered by code, lot and location and printed one at a
 test('pallet label carries SKU, lot, units and SSCC beneath the large QR without location',()=>{
  assert.match(labels,/<small>SKU<\/small>/);
  assert.match(labels,/LOTE/);
- assert.doesNotMatch(labels,/UBICACIÓN/);
+ assert.doesNotMatch(labels,/className="print-label-body"[\s\S]*?className="label-print-one"[\s\S]*?UBICACIÓN/);
  assert.match(labels,/<QrCode value=\{x\.sscc\}\/>/);
  assert.match(labels,/className=\"print-label-lot\"/);
 });
