@@ -32,7 +32,7 @@ test('thermal labels are filtered by code, lot and location and printed one at a
  assert.match(labels,/locationFilter/);
  assert.match(labels,/Imprimir esta etiqueta/);
  assert.match(labels,/printTarget===x\.id/);
- assert.match(labels,/if\(printing\.current\)return;printing\.current=true;setPrintTarget\(id\)/);
+ assert.ok(labels.includes("flushSync(()=>setPrintTarget(id));window.print();"));
  assert.match(labels,/printing\.current=false;setPrintTarget\(''\)/);
  assert.doesNotMatch(labels,/onClick=\{\(\)=>window\.print\(\)\}/);
  assert.match(styles,/@page wms-pallet\{size:95mm 70mm;margin:0\}/);
