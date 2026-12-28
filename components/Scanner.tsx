@@ -106,7 +106,7 @@ export default function Scanner({onScan}:{onScan?:(code:string)=>void}={}){
 
  const acceptRead=useCallback(async(value:string)=>{
   // Remove only keyboard transport terminators, never alter the barcode payload.
-  const normalized=value.replace(/[\\r\\n]+$/,'');
+  const normalized=value.replace(/[\r\n]+$/,'');
   if(normalized.length===0)return;
   const now=Date.now();
   if(lastRead.current.value===normalized&&now-lastRead.current.at<1400)return;
