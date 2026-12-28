@@ -81,3 +81,25 @@ test('pallets and location labels select separate named paper sizes',()=>{
  assert.match(styles,/@page wms-location\{size:75mm 50mm;margin:0\}/);
  assert.match(styles,/\.location-print-label\.is-print-target\{page:wms-location!important\}/);
 });
+
+
+test('label data requests fail independently and expose inventory and location diagnostics',()=>{
+ assert.match(labels,/fetchList\('\\/api\\/wms\\/inventory'\\)[\\s\\S]*?fetchList\\('\\/api\\/wms\\/locations'\\)/);
+ assert.match(labels,/Promise\\.all\\(\\[/);
+ assert.match(labels,/Registros recibidos/);
+ assert.match(labels,/sin SSCC/);
+ assert.match(labels,/No se generarán identificadores ficticios/);
+});
+test('pallet and location labels print in isolated documents with independent physical page sizes',()=>{
+ assert.match(labels,/@page\\{size:95mm 70mm;margin:0\\}/);
+ assert.match(labels,/@page\\{size:75mm 50mm;margin:0\\}/);
+ assert.match(labels,/doc\\.write\\(/);
+ assert.match(labels,/printWindow\\.print\\(\\)/);
+ assert.match(labels,/No se enviará una etiqueta en blanco/);
+});
+test('locations API paginates beyond the PostgREST 1000-row cap',()=>{
+ const route=await readFile(new URL('../app/api/wms/[resource]/route.ts',import.meta.url),'utf8');
+ assert.match(route,/const pageSize=1000/);
+ assert.match(route,/Range-Unit':'items'/);
+ assert.match(route,/offset\\+=pageSize/);
+});
