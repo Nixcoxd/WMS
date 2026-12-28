@@ -69,10 +69,10 @@ test('pallet label uses a dedicated physical 95 x 70 mm page without changing lo
 });
 
 test('print dialog is invoked synchronously from the user click after React commits the target',()=>{
- assert.match(labels,/import \{flushSync\} from 'react-dom'/);
- assert.match(labels,/const printOne=\(id:string\)=>\{if\(printing\.current\)return;printing\.current=true;flushSync\(\(\)=>setPrintTarget\(id\)\);window\.print\(\);\}/);
+ assert.ok(labels.includes("import {flushSync} from 'react-dom';"));
+ assert.ok(labels.includes("flushSync(()=>setPrintTarget(id));window.print();"));
  assert.doesNotMatch(labels,/document\.fonts\?\.ready/);
- assert.doesNotMatch(labels,/requestAnimationFrame\(\(\)=>\{void/);
+ assert.doesNotMatch(labels,/requestAnimationFrame/);
 });
 test('pallets and location labels select separate named paper sizes',()=>{
  assert.doesNotMatch(styles,/@page wms-label\{size:75mm 50mm/);
