@@ -26,6 +26,6 @@ test("backup encryption rejects wrong keys and tampered ciphertext", async () =>
 });
 
 test("backup encryption validates key length and envelope version", async () => {
-  await assert.rejects(() => encryptBackup("data", "short"), /32 bytes/);
+  await assert.rejects(() => encryptBackup("data", "c2hvcnQ"), /32 bytes/);
   await assert.rejects(() => decryptBackup("WMSBK0.a.b", generateBackupKey()), /no compatible/);
 });
