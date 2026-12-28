@@ -17,7 +17,7 @@ test('pallet label shows QR left and logistics details right with a large lot',(
  assert.match(labels,/className="print-qr-panel"/);
  assert.match(labels,/className="print-label-info"/);
  assert.doesNotMatch(labels,/ALMACÉN \/ POSICIÓN/);
- assert.match(styles,/\.product-print-label \.print-label-body\{[\s\S]*?grid-template-columns:27mm minmax\(0,1fr\)/);
+ assert.match(styles,/\.product-print-label \.print-label-body\{[\s\S]*?grid-template-columns:35mm minmax\(0,1fr\)/);
 });
 
 test('existing A4 print settings remain unchanged and location labels retain their barcode',()=>{
@@ -39,7 +39,7 @@ test('thermal labels are filtered by code, lot and location and printed one at a
  assert.match(styles,/\.labels-module \.labels-print-area \.is-print-target/);
 });
 test('pallet label carries SKU, lot, units and SSCC beneath the large QR without location',()=>{
- assert.match(labels,/CÓDIGO \/ SKU/);
+ assert.match(labels,/<small>SKU<\/small>/);
  assert.match(labels,/LOTE/);
  assert.doesNotMatch(labels,/UBICACIÓN/);
  assert.match(labels,/<QrCode value=\{x\.sscc\}\/>/);
