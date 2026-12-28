@@ -67,3 +67,17 @@ test('pallet label uses a dedicated physical 95 x 70 mm page without changing lo
  assert.match(styles,/\.print-label-lot b\{display:block;font:900 32pt/);
  assert.doesNotMatch(styles,/@page\{size:95mm 70mm/);
 });
+
+test('print dialog starts only after React commits the selected label and fonts are ready',()=>{
+ assert.match(labels,/const printOne=\(id:string\)=>\{if\(printing\.current\)return;printing\.current=true;setPrintTarget\(id\);\}/);
+ assert.match(labels,/useEffect\(\(\)=>\{if\(!printTarget\)return;let cancelled=false;const frame=window\.requestAnimationFrame/);
+ assert.match(labels,/document\.fonts\?\.ready\?\?Promise\.resolve\(\)/);
+ assert.match(labels,/if\(!cancelled\)window\.print\(\)/);
+});
+test('pallets and location labels select separate named paper sizes',()=>{
+ assert.doesNotMatch(styles,/@page wms-label\{size:75mm 50mm/);
+ assert.doesNotMatch(styles,/\.labels-module\{page:wms-label/);
+ assert.match(styles,/@page wms-pallet\{size:95mm 70mm;margin:0\}/);
+ assert.match(styles,/@page wms-location\{size:75mm 50mm;margin:0\}/);
+ assert.match(styles,/\.location-print-label\.is-print-target\{page:wms-location!important\}/);
+});
