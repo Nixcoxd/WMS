@@ -68,11 +68,11 @@ test('pallet label uses a dedicated physical 95 x 70 mm page without changing lo
  assert.doesNotMatch(styles,/@page\{size:95mm 70mm/);
 });
 
-test('print dialog starts only after React commits the selected label and fonts are ready',()=>{
- assert.match(labels,/const printOne=\(id:string\)=>\{if\(printing\.current\)return;printing\.current=true;setPrintTarget\(id\);\}/);
- assert.match(labels,/useEffect\(\(\)=>\{if\(!printTarget\)return;let cancelled=false;const frame=window\.requestAnimationFrame/);
- assert.match(labels,/document\.fonts\?\.ready\?\?Promise\.resolve\(\)/);
- assert.match(labels,/if\(!cancelled\)window\.print\(\)/);
+test('print dialog is invoked synchronously from the user click after React commits the target',()=>{
+ assert.match(labels,/import \{flushSync\} from 'react-dom'/);
+ assert.match(labels,/const printOne=\(id:string\)=>\{if\(printing\.current\)return;printing\.current=true;flushSync\(\(\)=>setPrintTarget\(id\)\);window\.print\(\);\}/);
+ assert.doesNotMatch(labels,/document\.fonts\?\.ready/);
+ assert.doesNotMatch(labels,/requestAnimationFrame\(\(\)=>\{void/);
 });
 test('pallets and location labels select separate named paper sizes',()=>{
  assert.doesNotMatch(styles,/@page wms-label\{size:75mm 50mm/);
