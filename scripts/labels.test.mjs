@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
+import {BarcodeFormat,QRCodeWriter} from '@zxing/library';
 
 const labels=await readFile(new URL('../components/Labels.tsx',import.meta.url),'utf8');
 const styles=await readFile(new URL('../app/globals.css',import.meta.url),'utf8');
@@ -106,4 +107,13 @@ test('locations API paginates beyond the PostgREST 1000-row cap',async()=>{
  assert.ok(route.includes("const pageSize=1000"));
  assert.ok(route.includes("'Range-Unit':'items'"));
  assert.ok(route.includes("offset+=pageSize"));
+});
+
+test('ZXing generates QR matrices for the current stored internal SSCC length range',()=>{
+ const writer=new QRCodeWriter();
+ for(const sscc of ['ABC123','WMS-000000000000000001']){
+  const matrix=writer.encode(sscc,BarcodeFormat.QR_CODE,256,256,new Map());
+  assert.ok(matrix.getWidth()>0);
+  assert.ok(matrix.getHeight()>0);
+ }
 });
