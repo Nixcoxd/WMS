@@ -5,40 +5,40 @@ import {readFile} from 'node:fs/promises';
 const labels=await readFile(new URL('../components/Labels.tsx',import.meta.url),'utf8');
 const styles=await readFile(new URL('../app/globals.css',import.meta.url),'utf8');
 
-test('SSCC pallet label uses a real QR encoding of the registered SSCC',()=>{
- assert.ok(labels.includes('function QrCode({value}:{value:string})'));
- assert.ok(labels.includes('new QRCodeWriter().encode(value,BarcodeFormat.QR_CODE,256,256,new Map())'));
- assert.ok(labels.includes('<QrCode value={x.sscc}/>'));
- assert.ok(!labels.includes('data-qr=')&&!labels.includes('data-barcode={x.sscc}'));
+test('the pallet label encodes the registered internal SSCC as Code 128',()=>{
+ assert.match(labels,/JsBarcode\(svg,value,\{format:'CODE128'/);
+ assert.match(labels,/<Barcode128 value=\{item\.sscc\}\/>/);
+ assert.match(labels,/barcode-human/);
 });
 
-test('pallet label shows QR left and logistics details right without a position field',()=>{
- assert.match(labels,/className="print-label-body"/);
- assert.match(labels,/className="print-qr-panel"/);
- assert.match(labels,/className="print-label-info"/);
- assert.doesNotMatch(labels,/ALMACÉN \/ POSICIÓN/);
- assert.match(styles,/\.print-label-body\{display:grid;grid-template-columns:34mm minmax\(0,1fr\)/);
+test('the label contains product, SSCC, SKU, lot and units only',()=>{
+ for(const field of ['IDENTIFICACIÓN DE PALLET','SSCC','CÓDIGO \/ SKU','LOTE','UNIDADES'])assert.ok(labels.includes(field),`missing ${field}`);
+ assert.doesNotMatch(labels,/UBICACIÓN|ubicaciones|locationLabels|locationFilter|MapPin|wms\/locations/);
 });
 
-test('existing A4 print settings remain unchanged and location labels retain their barcode',()=>{
- assert.match(styles,/@page\{size:A4;margin:8mm\}/);
- assert.match(labels,/location-print-label/);
- assert.match(labels,/data-barcode=\{x\.barcode\}/);
+test('only inventory is requested and pallet search filters by code, SKU, SSCC and lot',()=>{
+ assert.match(labels,/fetch\('\/api\/wms\/inventory'/);
+ assert.doesNotMatch(labels,/\/api\/wms\/locations/);
+ assert.match(labels,/\[item\.sku,item\.description,item\.sscc\]/);
+ assert.match(labels,/normalizedLot/);
 });
 
-test('thermal labels are filtered by code, lot and location and printed one at a time',()=>{
- assert.match(labels,/codeFilter/);
- assert.match(labels,/lotFilter/);
- assert.match(labels,/locationFilter/);
- assert.match(labels,/Imprimir esta etiqueta/);
- assert.match(labels,/printTarget===x\.id/);
+test('print waits for the selected label to render and invokes one individual print',()=>{
+ assert.match(labels,/useEffect\(\(\)=>\{\s*if\(!printTarget\)return;/);
+ assert.match(labels,/requestAnimationFrame\(\(\)=>window\.print\(\)\)/);
+ assert.match(labels,/printTarget===item\.id\?'is-print-target'/);
  assert.doesNotMatch(labels,/onClick=\{\(\)=>window\.print\(\)\}/);
- assert.match(styles,/@page wms-label\{size:75mm 50mm;margin:0\}/);
- assert.match(styles,/\.labels-module \.labels-print-area \.is-print-target/);
 });
-test('pallet label carries the SKU, lot, physical location and SSCC QR',()=>{
- assert.match(labels,/CÓDIGO \/ SKU/);
- assert.match(labels,/LOTE/);
- assert.match(labels,/UBICACIÓN/);
- assert.match(labels,/<QrCode value=\{x\.sscc\}\/>/);
+
+test('print CSS fixes one page to 75 by 50 millimetres and hides every non-selected label',()=>{
+ assert.match(styles,/@page labels-pallet\{size:75mm 50mm;margin:0\}/);
+ assert.match(styles,/\.labels-module \.labels-print-area \.is-print-target/);
+ assert.match(styles,/width:75mm!important;height:50mm!important/);
+ assert.match(styles,/\.label-card-wrap:not\(:has\(\.is-print-target\)\)/);
+});
+
+test('the screen preview uses the exact physical dimensions and a horizontal barcode',()=>{
+ assert.match(styles,/\.product-print-label\{width:75mm!important;height:50mm!important/);
+ assert.match(styles,/\.print-barcode-svg\{width:100%/);
+ assert.match(styles,/object-fit:fill/);
 });
