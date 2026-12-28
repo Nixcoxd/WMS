@@ -43,3 +43,13 @@ test('scanner product result renders barcode, quantities, reservations and weigh
   assert.match(scanner, /Neto \{s\(row\.net_kg\)/);
   assert.match(scanner, /Bruto \{s\(row\.gross_kg\)/);
 });
+
+test('scanner RLS exposes related master records to the same operational read permissions as its API', async () => {
+  const policies = await readFile(new URL('../supabase/migrations/20261228103000_wms_scanner_related_read_policies.sql', import.meta.url), 'utf8');
+  for (const table of ['wms_inventory','wms_products','wms_locations','wms_warehouses','wms_logistic_units']) {
+    assert.match(policies, new RegExp('create policy '+table+'_permission_read', 'i'));
+  }
+  for (const permission of ['inventory.view','picking.view','picking.prepare','picking.confirm','movements.transfer']) {
+    assert.match(policies, new RegExp("wms_has_permission\\('"+permission.replaceAll('.','\\\\.')+"'\\)", 'i'));
+  }
+});
