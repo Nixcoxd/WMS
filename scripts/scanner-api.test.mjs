@@ -22,3 +22,24 @@ test('inventory reads stay authenticated and permission-checked before paginatio
   assert.match(route, /readPermissions\[resource\]/);
   assert.match(route, /inventory\.view/);
 });
+
+test('product import reads the real barcode column and preserves exact payload text', async () => {
+  const importer = await readFile(new URL('../app/api/wms/import/route.ts', import.meta.url), 'utf8');
+  const ui = await readFile(new URL('../components/ExcelImport.tsx', import.meta.url), 'utf8');
+  const migration = await readFile(new URL('../supabase/migrations/20261228100000_wms_product_barcode_lookup.sql', import.meta.url), 'utf8');
+  assert.match(migration, /add column if not exists barcode text/i);
+  assert.match(migration, /create unique index/i);
+  assert.match(importer, /description,barcode,net_kg_per_unit/);
+  assert.match(importer, /barcodeBySku/);
+  assert.match(importer, /products\.find\(p=>p\.barcode===barcode/);
+  assert.match(ui, /ean 13/);
+  assert.match(ui, /x\.barcode=String\(x\.barcode\?\?'\'\)/);
+});
+
+test('scanner product result renders barcode, quantities, reservations and weights', async () => {
+  const scanner = await readFile(new URL('../components/Scanner.tsx', import.meta.url), 'utf8');
+  assert.match(scanner, /EAN\/UPC \{s\(product\.barcode\)/);
+  assert.match(scanner, /Disponible \{s\(Number\(row\.total_units/);
+  assert.match(scanner, /Neto \{s\(row\.net_kg\)/);
+  assert.match(scanner, /Bruto \{s\(row\.gross_kg\)/);
+});
