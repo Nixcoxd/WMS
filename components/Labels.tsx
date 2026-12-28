@@ -21,14 +21,14 @@ function QrCode({value}:{value:string}){
   try{
    const matrix=new QRCodeWriter().encode(value,BarcodeFormat.QR_CODE,256,256,new Map());
    const width=matrix.getWidth(),height=matrix.getHeight();let path='';
-   for(let y=0;y<height;y++)for(let x=0;x<width;x++)if(matrix.get(x,y))path+=\`M\${x} \${y}h1v1h-1z\`;
+   for(let y=0;y<height;y++)for(let x=0;x<width;x++)if(matrix.get(x,y))path+=`M${x} ${y}h1v1h-1z`;
    return {width,height,path,error:''};
   }catch{return {width:0,height:0,path:'',error:'No se pudo generar el QR'};}
  },[value]);
  if(result.error)return <span className="labels-qr-error" role="alert">{result.error}</span>;
- return <svg className="print-qr-svg" viewBox={\`-4 -4 \${result.width+8} \${result.height+8}\`} role="img" aria-label="Código QR del SSCC" shapeRendering="crispEdges"><rect x="-4" y="-4" width={result.width+8} height={result.height+8} fill="#fff"/><path d={result.path} fill="#000"/></svg>;
+ return <svg className="print-qr-svg" viewBox={`-4 -4 ${result.width+8} ${result.height+8}`} role="img" aria-label="Código QR del SSCC" shapeRendering="crispEdges"><rect x="-4" y="-4" width={result.width+8} height={result.height+8} fill="#fff"/><path d={result.path} fill="#000"/></svg>;
 }
-const PALLET_PRINT_CSS=\`
+const PALLET_PRINT_CSS=`
 *{box-sizing:border-box}
 @page{size:95mm 70mm;margin:0}
 html,body{width:95mm;height:70mm;margin:0!important;padding:0!important;background:#fff!important;overflow:hidden!important}
@@ -48,8 +48,8 @@ body{font-family:Arial,sans-serif;color:#000}
 .print-label-grid b{font:900 12pt/1.05 Arial,sans-serif;overflow-wrap:anywhere;word-break:break-word;color:#000}
 .print-label-lot{grid-column:1/-1;gap:1.2mm!important}
 .print-label-lot b{display:block;font-family:Arial,sans-serif;font-weight:900;letter-spacing:-.6px;overflow-wrap:anywhere;word-break:break-word;line-height:.96}
-\`;
-const LOCATION_PRINT_CSS=\`
+`;
+const LOCATION_PRINT_CSS=`
 *{box-sizing:border-box}
 @page{size:75mm 50mm;margin:0}
 html,body{width:75mm;height:50mm;margin:0!important;padding:0!important;background:#fff!important;overflow:hidden!important}
@@ -63,7 +63,7 @@ body{font-family:Arial,sans-serif;color:#111}
 .location-print-label .barcode-svg{display:block;width:62mm;height:13mm;max-width:62mm;max-height:13mm;margin:0 auto}
 .location-barcode-text{font:800 6pt Arial,sans-serif;letter-spacing:.3px}
 .label-print-one{display:none!important}
-\`;
+`;
 export default function Labels(){
  const [inventory,setInventory]=useState<Row[]>([]),[locations,setLocations]=useState<Row[]>([]);
  const [inventoryState,setInventoryState]=useState<LoadState>('loading'),[locationsState,setLocationsState]=useState<LoadState>('loading');
@@ -174,10 +174,10 @@ export default function Labels(){
    <label><span>Ubicación</span><select value={locationFilter} onChange={e=>setLocationFilter(e.target.value)}><option value="all">Todas las ubicaciones</option>{locationOptions.map(value=><option key={value} value={value}>{value}</option>)}</select></label>
    <button type="button" className="secondary-button labels-clear-filters" onClick={clearFilters} disabled={!hasFilters}><X size={14}/> Limpiar filtros</button>
   </section>
-  <div className={\`labels-print-area \${filteredProducts.some(x=>x.id===printTarget)?'is-pallet-print':''}\`}>
+  <div className={`labels-print-area ${filteredProducts.some(x=>x.id===printTarget)?'is-pallet-print':''}`}>
    {inventoryState==='loading'&&inventory.length===0&&<div className="empty-state">Cargando inventario y unidades logísticas…</div>}
    {inventoryState==='error'&&inventory.length===0&&<div className="labels-empty"><AlertTriangle size={25}/><b>No se pudo cargar el inventario</b><p>{inventoryError}</p></div>}
-   {filteredProducts.length>0&&<><h3 className="labels-section-title">Pallets / unidades logísticas</h3><div className="labels-grid">{filteredProducts.map(x=><article data-print-id={x.id} className={\`wms-print-label product-print-label \${printTarget===x.id?'is-print-target':''}\`} key={x.id}>
+   {filteredProducts.length>0&&<><h3 className="labels-section-title">Pallets / unidades logísticas</h3><div className="labels-grid">{filteredProducts.map(x=><article data-print-id={x.id} className={`wms-print-label product-print-label ${printTarget===x.id?'is-print-target':''}`} key={x.id}>
     <div className="print-label-body"><div className="print-qr-panel"><QrCode value={x.sscc}/><div className="print-sscc"><b>{x.sscc}</b></div></div><div className="print-label-info">
      <div className="print-product-name">{x.description}</div>
      <div className="print-label-grid"><div className="print-label-lot"><small>LOTE</small><b style={{fontSize:x.lot.length>26?'17pt':x.lot.length>20?'20pt':x.lot.length>14?'24pt':x.lot.length>9?'28pt':'32pt'}}>{x.lot||'—'}</b></div><div><small>SKU</small><b>{x.sku||'—'}</b></div><div><small>UNIDADES</small><b>{x.quantity||'—'}</b></div></div>
@@ -186,7 +186,7 @@ export default function Labels(){
    </article>)}</div></>}
    {locationsState==='loading'&&locations.length===0&&<div className="empty-state">Cargando ubicaciones…</div>}
    {locationsState==='error'&&locations.length===0&&<div className="labels-empty"><AlertTriangle size={25}/><b>No se pudieron cargar las ubicaciones</b><p>{locationsError}</p></div>}
-   {filteredLocations.length>0&&<><h3 className="labels-section-title">Ubicaciones de bodega</h3><div className="labels-grid location-label-grid">{filteredLocations.map(x=><article data-print-id={x.id} className={\`wms-print-label location-print-label \${printTarget===x.id?'is-print-target':''}\`} key={x.id}>
+   {filteredLocations.length>0&&<><h3 className="labels-section-title">Ubicaciones de bodega</h3><div className="labels-grid location-label-grid">{filteredLocations.map(x=><article data-print-id={x.id} className={`wms-print-label location-print-label ${printTarget===x.id?'is-print-target':''}`} key={x.id}>
     <div className="print-label-brand"><b>RANCHILLO WMS</b><span>UBICACIÓN DE ALMACENAJE</span></div><div className="location-print-code">{x.code}</div><div className="location-print-warehouse">{x.warehouse}</div><svg className="barcode-svg" data-barcode={x.barcode} aria-label={'Código de barras '+x.barcode}/><b className="location-barcode-text">{x.barcode}</b>
     <button type="button" className="primary-button label-print-one" onClick={()=>printOne(x.id)}><Printer size={14}/> Imprimir esta etiqueta</button>
    </article>)}</div></>}
