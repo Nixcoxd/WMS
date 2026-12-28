@@ -23,13 +23,14 @@ export default function Labels(){
  useEffect(()=>{void load();},[load]);
  useEffect(()=>{if(busy)return;document.querySelectorAll<SVGSVGElement>('svg[data-barcode]').forEach(svg=>{const code=svg.dataset.barcode;if(!code)return;try{JsBarcode(svg,code,{format:'CODE128',lineColor:'#111111',width:1.35,height:34,displayValue:false,margin:1});}catch{svg.replaceChildren();}});},[busy,inventory,locations]);
  useEffect(()=>{const after=()=>{printing.current=false;setPrintTarget('');};window.addEventListener('afterprint',after);return()=>window.removeEventListener('afterprint',after);},[]);
+ useEffect(()=>{if(!printTarget)return;let cancelled=false;const frame=window.requestAnimationFrame(()=>{void (document.fonts?.ready??Promise.resolve()).then(()=>{if(cancelled)return;window.requestAnimationFrame(()=>{if(!cancelled)window.print();});});});return()=>{cancelled=true;window.cancelAnimationFrame(frame);};},[printTarget]);
  const productLabels=useMemo(()=>inventory.map(row=>{const p=one(row.wms_products),w=one(row.wms_warehouses),u=one(row.wms_logistic_units),l=one(row.wms_locations);return {id:s(row.id),sku:s(p.sku),description:s(p.description),lot:s(row.lot),received:date(row.received_on),manufactured:date(row.manufactured_on),expires:date(row.expires_on),sscc:s(u.sscc),warehouse:s(w.name||w.code),location:s(l.code),quantity:s(row.total_units),packages:s(row.package_count??row.packages_count??row.cant_empaques),netKg:s(row.net_kg??row.kg_net),grossKg:s(row.gross_kg??row.kg_bruto)};}).filter(x=>x.sscc),[inventory]);
  const locationLabels=useMemo(()=>locations.map(row=>{const w=one(row.wms_warehouses);return {id:'location-'+s(row.id),warehouse:s(w.name||w.code),code:s(row.code),barcode:s(row.barcode_value)||('LOC-'+s(w.code)+'-'+s(row.code))};}),[locations]);
  const locationOptions=useMemo(()=>Array.from(new Set([...productLabels.map(x=>x.location),...locationLabels.map(x=>x.code)].filter(Boolean))).sort((a,b)=>a.localeCompare(b,'es')),[productLabels,locationLabels]);
  const normalizedCode=codeFilter.trim().toLocaleLowerCase('es');
  const filteredProducts=productLabels.filter(x=>(!normalizedCode||[x.sku,x.description,x.sscc,x.location].some(v=>v.toLocaleLowerCase('es').includes(normalizedCode)))&&(!lotFilter.trim()||x.lot.toLocaleLowerCase('es').includes(lotFilter.trim().toLocaleLowerCase('es')))&& (locationFilter==='all'||x.location===locationFilter));
  const filteredLocations=locationLabels.filter(x=>!lotFilter.trim()&&( !normalizedCode||[x.code,x.barcode,x.warehouse].some(v=>v.toLocaleLowerCase('es').includes(normalizedCode)))&&(locationFilter==='all'||x.code===locationFilter));
- const printOne=(id:string)=>{if(printing.current)return;printing.current=true;setPrintTarget(id);window.requestAnimationFrame(()=>window.print());};
+ const printOne=(id:string)=>{if(printing.current)return;printing.current=true;setPrintTarget(id);};
  const clearFilters=()=>{setCodeFilter('');setLotFilter('');setLocationFilter('all');};
  const hasFilters=Boolean(codeFilter||lotFilter||locationFilter!=='all');
  return <section className="labels-module">
