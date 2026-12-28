@@ -53,3 +53,16 @@ test('scanner RLS exposes related master records to the same operational read pe
     assert.ok(policies.includes(`public.wms_has_permission('${permission}')`));
   }
 });
+
+test('WMS read and export endpoints share exact-count pagination and never combine Range with limit=1000', () => {
+  assert.match(route, /fetchAllPostgrestRows\(new URL\('\/rest\/v1\/'\+path,c\.url\),c\.headers,1000\)/);
+  assert.match(route, /fetchAllPostgrestRows\(new URL\('\/rest\/v1\/'\+exportPath,c\.url\),c\.headers,1000\)/);
+  assert.doesNotMatch(route, /\/rest\/v1\/['"]\+path\+'&limit='/);
+  assert.doesNotMatch(route, /Range:\x60\$\{offset\}-\$\{offset\+pageSize-1\}\x60/);
+});
+
+test('GET API does not misreport PostgREST or network errors as expired sessions', () => {
+  assert.match(route, /e instanceof PostgrestPaginationError\?e\.status/);
+  assert.match(route, /message==='Sesión no válida'\?401/);
+  assert.match(route, /message==='Cuenta WMS inactiva'\?403/);
+});
