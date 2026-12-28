@@ -69,10 +69,12 @@ test('pallet label uses a dedicated physical 95 x 70 mm page without changing lo
  assert.doesNotMatch(styles,/@page\{size:95mm 70mm/);
 });
 
-test('print dialog is invoked synchronously from the user click after React commits the target',()=>{
+test('print dialog is invoked synchronously from the user click using an isolated iframe document',()=>{
  assert.ok(labels.includes("import {flushSync} from 'react-dom';"));
- assert.ok(labels.includes("flushSync(()=>setPrintTarget(id));window.print();"));
- assert.doesNotMatch(labels,/document\.fonts\?\.ready/);
+ assert.ok(labels.includes("flushSync(()=>setPrintTarget(id));"));
+ assert.ok(labels.includes("doc.close();"));
+ assert.ok(labels.includes("printWindow.print();"));
+ assert.doesNotMatch(labels,/document\\.fonts\\?\\.ready/);
  assert.doesNotMatch(labels,/requestAnimationFrame/);
 });
 test('pallets and location labels select separate named paper sizes',()=>{
@@ -85,22 +87,23 @@ test('pallets and location labels select separate named paper sizes',()=>{
 
 
 test('label data requests fail independently and expose inventory and location diagnostics',()=>{
- assert.match(labels,/fetchList\('\\/api\\/wms\\/inventory'\\)[\\s\\S]*?fetchList\\('\\/api\\/wms\\/locations'\\)/);
- assert.match(labels,/Promise\\.all\\(\\[/);
- assert.match(labels,/registros recibidos/);
- assert.match(labels,/sin SSCC/);
- assert.match(labels,/No se generarán identificadores ficticios/);
+ assert.ok(labels.includes("fetchList('/api/wms/inventory')"));
+ assert.ok(labels.includes("fetchList('/api/wms/locations')"));
+ assert.ok(labels.includes("Promise.all(["));
+ assert.ok(labels.includes("registros recibidos"));
+ assert.ok(labels.includes("sin SSCC"));
+ assert.ok(labels.includes("No se generarán identificadores ficticios"));
 });
 test('pallet and location labels print in isolated documents with independent physical page sizes',()=>{
- assert.match(labels,/@page\\{size:95mm 70mm;margin:0\\}/);
- assert.match(labels,/@page\\{size:75mm 50mm;margin:0\\}/);
- assert.match(labels,/doc\\.write\\(/);
- assert.match(labels,/printWindow\\.print\\(\\)/);
- assert.match(labels,/No se enviará una etiqueta en blanco/);
+ assert.ok(labels.includes("@page{size:95mm 70mm;margin:0}"));
+ assert.ok(labels.includes("@page{size:75mm 50mm;margin:0}"));
+ assert.ok(labels.includes("doc.write("));
+ assert.ok(labels.includes("printWindow.print();"));
+ assert.ok(labels.includes("No se enviará una etiqueta en blanco"));
 });
 test('locations API paginates beyond the PostgREST 1000-row cap',async()=>{
  const route=await readFile(new URL('../app/api/wms/[resource]/route.ts',import.meta.url),'utf8');
- assert.match(route,/const pageSize=1000/);
- assert.match(route,/Range-Unit':'items'/);
- assert.match(route,/offset\\+=pageSize/);
+ assert.ok(route.includes("const pageSize=1000"));
+ assert.ok(route.includes("'Range-Unit':'items'"));
+ assert.ok(route.includes("offset+=pageSize"));
 });
