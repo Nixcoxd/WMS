@@ -34,11 +34,11 @@ test('print CSS fixes one page to 75 by 50 millimetres and hides every non-selec
  assert.match(styles,/@page labels-pallet\{size:75mm 50mm;margin:0\}/);
  assert.match(styles,/\.labels-module \.labels-print-area \.is-print-target/);
  assert.match(styles,/width:75mm!important;height:50mm!important/);
- assert.match(styles,/\.label-card-wrap:not\(:has\(\.is-print-target\)\)/);
+ assert.match(styles,/\.label-card-wrap:has\(\.is-print-target\)/);
 });
 
 test('the screen preview uses the exact physical dimensions and a horizontal barcode',()=>{
- assert.match(styles,/\.product-print-label\{width:75mm!important;height:50mm!important/);
+ assert.match(styles,/\.labels-module \.product-print-label\{display:flex;flex-direction:column;gap:1\.2mm;width:75mm!important;height:50mm!important/);
  assert.match(styles,/\.print-barcode-svg\{width:100%/);
  assert.match(styles,/object-fit:fill/);
 });
