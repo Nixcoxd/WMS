@@ -67,3 +67,9 @@ test('unknown and empty codes never produce a match', () => {
   assert.equal(resolveBarcode('NO-SUCH-CODE', {}).kind, 'not-found');
   assert.equal(resolveBarcode('', { products: [{ id: 'p1', sku: '' }] }).kind, 'not-found');
 });
+
+test('matches exact product barcode text including leading zeroes', () => {
+  const products = [{ id: 'p1', sku: 'SKU-01', barcode: '0007801234567' }];
+  assert.equal(resolveBarcode('0007801234567', { products }).kind, 'product');
+  assert.equal(resolveBarcode('7801234567', { products }).kind, 'not-found');
+});
