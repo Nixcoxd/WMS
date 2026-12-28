@@ -2,7 +2,7 @@
 import {useCallback,useEffect,useMemo,useRef,useState} from 'react';
 import JsBarcode from 'jsbarcode';
 import {BarcodeFormat,QRCodeWriter} from '@zxing/library';
-import {QrCode,Printer,RefreshCw,Tag,MapPin,AlertTriangle,Search,X} from 'lucide-react';
+import {QrCode as QrCodeIcon,Printer,RefreshCw,Tag,MapPin,AlertTriangle,Search,X} from 'lucide-react';
 type Row=Record<string,unknown>;
 const s=(v:unknown)=>String(v??'');
 const one=(v:unknown):Row=>Array.isArray(v)?(v[0] as Row||{}):(v as Row||{});
@@ -34,7 +34,7 @@ export default function Labels(){
  const hasFilters=Boolean(codeFilter||lotFilter||locationFilter!=='all');
  return <section className="labels-module">
   <div className="labels-toolbar"><div className="labels-heading"><div className="labels-icon"><Tag size={22}/></div><div><span className="eyebrow">IDENTIFICACIÓN Y TRAZABILIDAD</span><h2>Etiquetas de pallets y ubicaciones</h2><p>QR con SSCC registrado · una etiqueta por acción · formato 75 × 50 mm.</p></div></div><div className="labels-actions"><button className="secondary-button" onClick={()=>void load()} disabled={busy}><RefreshCw size={14}/> Actualizar</button></div></div>
-  <div className="labels-counts"><span><QrCode size={16}/><b>{filteredProducts.length}</b> pallets visibles</span><span><MapPin size={16}/><b>{filteredLocations.length}</b> ubicaciones visibles</span><span><Printer size={16}/><b>75 × 50 mm</b> impresión individual</span></div>
+  <div className="labels-counts"><span><QrCodeIcon size={16}/><b>{filteredProducts.length}</b> pallets visibles</span><span><MapPin size={16}/><b>{filteredLocations.length}</b> ubicaciones visibles</span><span><Printer size={16}/><b>75 × 50 mm</b> impresión individual</span></div>
   <section className="labels-filter-panel" aria-label="Filtros de etiquetas">
    <label><span>Código / SKU / SSCC</span><div className="labels-filter-input"><Search size={15}/><input value={codeFilter} onChange={e=>setCodeFilter(e.target.value)} placeholder="Buscar código, SKU o SSCC…"/></div></label>
    <label><span>Lote</span><input value={lotFilter} onChange={e=>setLotFilter(e.target.value)} placeholder="Filtrar por lote…"/></label>
