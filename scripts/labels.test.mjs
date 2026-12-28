@@ -12,12 +12,12 @@ test('SSCC pallet label uses a real QR encoding of the registered SSCC',()=>{
  assert.ok(!labels.includes('data-qr=')&&!labels.includes('data-barcode={x.sscc}'));
 });
 
-test('pallet label shows QR left and logistics details right without a position field',()=>{
+test('pallet label shows QR left and logistics details right with a large lot',()=>{
  assert.match(labels,/className="print-label-body"/);
  assert.match(labels,/className="print-qr-panel"/);
  assert.match(labels,/className="print-label-info"/);
  assert.doesNotMatch(labels,/ALMACÉN \/ POSICIÓN/);
- assert.match(styles,/\.print-label-body\{display:grid;grid-template-columns:34mm minmax\(0,1fr\)/);
+ assert.match(styles,/\.product-print-label \.print-label-body\{[\s\S]*?grid-template-columns:27mm minmax\(0,1fr\)/);
 });
 
 test('existing A4 print settings remain unchanged and location labels retain their barcode',()=>{
@@ -32,6 +32,8 @@ test('thermal labels are filtered by code, lot and location and printed one at a
  assert.match(labels,/locationFilter/);
  assert.match(labels,/Imprimir esta etiqueta/);
  assert.match(labels,/printTarget===x\.id/);
+ assert.match(labels,/if\(printing\.current\)return;printing\.current=true;setPrintTarget\(id\)/);
+ assert.match(labels,/printing\.current=false;setPrintTarget\(''\)/);
  assert.doesNotMatch(labels,/onClick=\{\(\)=>window\.print\(\)\}/);
  assert.match(styles,/@page wms-label\{size:75mm 50mm;margin:0\}/);
  assert.match(styles,/\.labels-module \.labels-print-area \.is-print-target/);
@@ -41,4 +43,13 @@ test('pallet label carries the SKU, lot, physical location and SSCC QR',()=>{
  assert.match(labels,/LOTE/);
  assert.match(labels,/UBICACIÓN/);
  assert.match(labels,/<QrCode value=\{x\.sscc\}\/>/);
+ assert.match(labels,/className=\"print-label-lot\"/);
+});
+
+test('pallet print area is borderless and uses the full 75 x 50 mm label',()=>{
+ assert.match(styles,/\.product-print-label\{\s*border:0!important;border-radius:0!important;box-shadow:none!important/);
+ assert.match(styles,/@page\{size:75mm 50mm;margin:0\}/);
+ assert.match(styles,/width:75mm!important;height:50mm!important/);
+ assert.match(styles,/padding:\.6mm!important/);
+ assert.match(styles,/\.print-label-lot b\{font:900 18pt/);
 });
