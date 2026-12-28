@@ -1,12 +1,48 @@
-import {NextResponse} from 'next/server';
-export const runtime='nodejs';export const dynamic='force-dynamic';
-export async function GET(){
- const url=process.env.NEXT_PUBLIC_SUPABASE_URL,key=process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
- if(!url||!key)return NextResponse.json({configured:false,databaseReady:false,status:'not_configured'});
- try{
-  const r=await fetch(new URL('/rest/v1/wms_warehouses?select=id&limit=0',url),{headers:{apikey:key,Authorization:`Bearer ${key}`},cache:'no-store'});
-  if(r.ok||r.status===401||r.status===403)return NextResponse.json({configured:true,databaseReady:true,status:'reachable'});
-  if(r.status===404||r.status===400)return NextResponse.json({configured:true,databaseReady:false,status:'schema_missing'});
-  return NextResponse.json({configured:true,databaseReady:false,status:'connection_error'});
- }catch{return NextResponse.json({configured:true,databaseReady:false,status:'connection_error'});}
+import { NextResponse } from 'next/server';
+
+export const runtime = 'nodejs';
+export const dynamic = 'force-dynamic';
+
+function response(status: string, databaseReady: boolean, httpStatus = 200) {
+  return NextResponse.json(
+    {
+      configured: Boolean(process.env.NEXT_PUBLIC_SUPABASE_URL && process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY),
+      databaseReady,
+      status,
+      checkedAt: new Date().toISOString(),
+    },
+    {
+      status: httpStatus,
+      headers: { 'Cache-Control': 'no-store, max-age=0' },
+    },
+  );
+}
+
+export async function GET() {
+  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  const key = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+
+  if (!url || !key) return response('not_configured', false, 503);
+
+  try {
+    const endpoint = new URL('/rest/v1/wms_warehouses?select=id&limit=0', url);
+    const result = await fetch(endpoint, {
+      headers: { apikey: key, Authorization: `Bearer ${key}` },
+      cache: 'no-store',
+      signal: AbortSignal.timeout(5000),
+    });
+
+    if (result.ok) return response('reachable', true);
+    if (result.status === 401 || result.status === 403) {
+      return response('authentication_error', false, 503);
+    }
+    if (result.status === 404 || result.status === 400) {
+      return response('schema_missing', false, 503);
+    }
+    if (result.status === 429) return response('rate_limited', false, 503);
+    if (result.status >= 500) return response('database_unavailable', false, 503);
+    return response('connection_error', false, 503);
+  } catch {
+    return response('connection_error', false, 503);
+  }
 }
