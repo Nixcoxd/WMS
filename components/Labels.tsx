@@ -163,7 +163,7 @@ export default function Labels(){
   <section className="labels-diagnostics" aria-live="polite" aria-label="Diagnóstico de etiquetas">
    <div><span>Inventario</span><b className={inventoryState==='error'?'is-error':''}>{statusText(inventoryState)}</b><small>{inventory.length} registros recibidos</small></div>
    <div><span>Ubicaciones</span><b className={locationsState==='error'?'is-error':''}>{statusText(locationsState)}</b><small>{locations.length} posiciones recibidas</small></div>
-   <div><span>SSCC y etiquetas</span><b>{productLabels.length} con SSCC válido</b><small>{missingSscc} registros sin SSCC · {filteredProducts.length} visibles por filtro</small></div>
+   <div><span>SSCC y etiquetas</span><b>{productLabels.length} etiquetas generadas con SSCC válido</b><small>{missingSscc} registros sin SSCC · {filteredProducts.length} visibles por filtro</small></div>
    <div><span>QR / impresión</span><b>{qrState}</b><small>{printState}</small></div>
   </section>
   {inventoryError&&<div className="auth-error">Inventario: {inventoryError}</div>}
