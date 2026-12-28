@@ -139,6 +139,19 @@ export async function GET(req:NextRequest,ctx:{params:Promise<{resource:string}>
    }
    return NextResponse.json(all,{headers:{'Cache-Control':'no-store'}});
   }
+  if(resource==='locations'){
+   const all:Record<string,unknown>[]=[];const pageSize=1000;let offset=0;
+   while(true){
+    const page=await fetch(new URL('/rest/v1/'+path,c.url),{headers:{...c.headers,Range:`${offset}-${offset+pageSize-1}`,'Range-Unit':'items'},cache:'no-store'});
+    const batch=await page.json().catch(()=>null);
+    if(!page.ok)return NextResponse.json({error:batch?.message||'No se pudieron cargar todas las ubicaciones.'},{status:page.status});
+    if(!Array.isArray(batch))return NextResponse.json({error:'La API de ubicaciones devolvió una respuesta inválida.'},{status:502});
+    all.push(...batch);
+    if(batch.length<pageSize)break;
+    offset+=pageSize;
+   }
+   return NextResponse.json(all,{headers:{'Cache-Control':'no-store'}});
+  }
   const r=await fetch(new URL('/rest/v1/'+path,c.url),{headers:c.headers,cache:'no-store'});
   let data=await r.json();if(r.ok&&Array.isArray(data)){const staffFields:Record<string,string[]>={movements:['performed_by'],orders:['created_by'],dispatches:['created_by'],receipts:['created_by','received_by'],counts:['created_by','counted_by'],dispatch_guides:['created_by','dispatched_by'],audit:['actor_id'],logistic_units:['created_by']};const fields=staffFields[resource]||[];if(fields.length)data=await attachStaff(c.url,data,fields);if(resource==='audit')data=await attachAuditEntities(c.url,c.headers,data);}return NextResponse.json(data,{status:r.status});
  }catch(e){return NextResponse.json({error:e instanceof Error?e.message:'Error interno'},{status:401})}
