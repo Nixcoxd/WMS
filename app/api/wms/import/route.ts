@@ -94,7 +94,7 @@ export async function POST(req:NextRequest){
   // Barcode values are opaque text: preserve exact payloads and reject collisions before any write.
   const barcodeBySku=new Map<string,string>();const barcodeOwners=new Map<string,string>();
   for(let i=0;i<rows.length;i++){
-   const sku=clean(rows[i].sku);const barcode=typeof rows[i].barcode==='string'?rows[i].barcode:'';
+   const sku=clean(rows[i].sku);const rawBarcode=rows[i].barcode;const barcode=typeof rawBarcode==='string'?rawBarcode:'';
    if(!barcode)continue;
    const priorForSku=barcodeBySku.get(sku);
    if(priorForSku!==undefined&&priorForSku!==barcode)errors.push(`Fila ${i+1}: el SKU ${sku} tiene más de un código de barras en el mismo archivo.`);
