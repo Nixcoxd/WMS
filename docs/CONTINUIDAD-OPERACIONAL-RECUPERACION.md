@@ -1,6 +1,6 @@
 # WMS Ranchillo — continuidad operacional y recuperación
 
-Estado: diseño de protección empresarial; este documento distingue controles observados de tareas pendientes. No habilita escrituras offline ni cambia infraestructura productiva.
+Estado: controles parciales implementados; continuidad empresarial completa todavía no certificada. No se habilitan escrituras offline ni se despliega Production con este cambio.
 
 ## Alcance y aislamiento
 
@@ -11,15 +11,15 @@ Estado: diseño de protección empresarial; este documento distingue controles o
 
 ## Estado verificado el 2026-12-28
 
-- Proyecto Supabase WMS responde como `ACTIVE_HEALTHY`.
-- 36 migraciones registradas.
-- Inventario: 324 filas; auditoría: 42 filas.
-- 22 tablas públicas con RLS y 21 políticas públicas registradas.
-- Hay controles SQL de stock, reservas, despacho, recepción, permisos y operaciones transaccionales.
-- No se encontró una tabla pública cuyo nombre incluya `backup`; no se debe afirmar que existe un backup operacional restaurable.
-- Los asesores de seguridad reportan una tabla RLS sin política (`wms_order_picking_allocations`), tres funciones SECURITY DEFINER ejecutables por anon y múltiples funciones SECURITY DEFINER ejecutables por authenticated. Deben revisarse función por función antes de cambiar grants; no revocar indiscriminadamente porque podría romper operaciones autorizadas.
-- La protección de contraseñas filtradas de Auth aparece desactivada.
-- El endpoint anterior de health consideraba 401/403 como base de datos disponible. Este cambio corrige ese falso positivo y responde 503 cuando la autenticación, el esquema o el servicio no están listos.
+- Proyecto Supabase WMS responde como `ACTIVE_HEALTHY`, PostgreSQL 17.
+- Migraciones registradas tras la corrección de permisos: 37.
+- Inventario actual consultado: 324 filas; auditoría actual: 42 filas.
+- Hay 1 snapshot lógico interno en el esquema privado `wms_safety_backups.snapshots`, marcado `verified=true`, con etiqueta `pre_reallocation_migration_20261223`, creado el 2026-12-23. **No es un respaldo actualizado a hoy**: sus conteos guardados reflejan 25 filas de auditoría, frente a 42 actuales. No se ejecutó restauración de prueba.
+- Tabla `public.wms_order_picking_allocations`: RLS habilitado y cero políticas directas. Se mantiene cerrada a acceso directo por Data API; las operaciones previstas pasan por RPC autorizadas. El aviso del asesor es informativo y no se debe “resolver” abriendo lectura/escritura general.
+- Se corrigieron los permisos de las tres RPC que el asesor detectó como ejecutables por `anon`: `wms_assign_order_picker`, `wms_report_picking_incident` y `wms_resolve_picking_incident`. Se revocó ejecución a `PUBLIC` y `anon`, manteniéndola para `authenticated` y `service_role`. Las tres funciones comprueban `auth.uid()` y permisos WMS internamente.
+- El asesor ya no muestra hallazgos de funciones SECURITY DEFINER ejecutables por `anon`. Permanece el aviso sobre 25 RPC SECURITY DEFINER accesibles a `authenticated`; no se revocaron en bloque porque incluyen operaciones legítimas y requieren auditoría individual de guardas, permisos y llamadas desde la aplicación.
+- El aviso de protección contra contraseñas filtradas sigue pendiente. Supabase indica que la protección HaveIBeenPwned está disponible en planes Pro o superiores. Si el proyecto está en Free, no se puede activar sin cambiar de plan; se deben aplicar las medidas gratuitas de longitud y complejidad de contraseña.
+- El endpoint `/api/health` se corrigió para devolver no saludable ante 401/403, esquema ausente, rate limit, errores 5xx o fallos de red; no debe confundir autenticación fallida con base disponible.
 
 ## Arquitectura objetivo
 
@@ -27,7 +27,7 @@ Estado: diseño de protección empresarial; este documento distingue controles o
 2. **Transacciones**: recepciones, movimientos, reservas, picking y despacho se confirman en el servidor mediante RPC transaccionales; idempotency key por operación y restricciones únicas.
 3. **Offline seguro**: el dispositivo guarda una cola local de intenciones con UUID, usuario, dispositivo, hora, versión esperada y payload validado. No publica stock disponible ni confirma despacho mientras no exista respuesta del servidor. Al reconectar, sincroniza en orden, deduplica por UUID, detecta conflictos y exige revisión humana cuando cambió el stock o la ubicación.
 4. **Integridad**: audit log append-only, actor, timestamps de servidor, estado anterior/nuevo, referencia de documento y resultado. Ajustes sensibles requieren permiso y motivo.
-5. **Recuperación**: backups automáticos administrados por proveedor más exportación lógica cifrada a un destino independiente; retención definida, claves separadas y pruebas documentadas de restauración. Un backup no se considera válido hasta restaurarlo en entorno aislado y comparar conteos, claves y saldos.
+5. **Recuperación**: mantener el snapshot lógico privado como respaldo de referencia, generar exportaciones nuevas cifradas a destino independiente y comprobar restauración aislada. No considerar suficiente un snapshot viejo ni metadata sin prueba de recuperación.
 6. **Resiliencia**: timeouts, reintentos con backoff y jitter solo para operaciones idempotentes, circuit breaker para SAP, colas de integración y reconciliación.
 7. **Observabilidad**: health/readiness separados, métricas de errores, latencia, sincronizaciones pendientes, antigüedad del último backup verificado y alertas.
 8. **Seguridad**: RLS por rol/alcance, MFA para administradores cuando sea posible, secretos solo servidor, principio de mínimo privilegio y revisión de todas las funciones SECURITY DEFINER.
@@ -50,25 +50,26 @@ Estado: diseño de protección empresarial; este documento distingue controles o
 ## Plan por etapas y puertas de seguridad
 
 ### P0 — Proteger datos y cerrar exposición
-- Exportar y verificar respaldo antes de cualquier migración.
-- Revisar los hallazgos del asesor de seguridad; corregir tabla sin política y grants de funciones individualmente.
-- Activar protección de contraseñas filtradas si la configuración y política de autenticación lo permiten.
-- Confirmar que todas las tablas expuestas tienen RLS y políticas correctas.
+- [x] Restringir las tres RPC de picking para que no las ejecute `anon`.
+- [x] Mantener la tabla de asignaciones cerrada por RLS sin políticas directas.
+- [x] Corregir el health check para fallar cerrado.
+- [ ] Auditar individualmente las 25 RPC SECURITY DEFINER restantes y probar las funciones desde cuentas con roles diferentes.
+- [ ] Activar protección de contraseñas filtradas si el plan lo permite; si es Free, fijar mínimo de 8 caracteres y requisitos robustos disponibles.
 
 ### P1 — Recuperación y observabilidad
-- Implementar backup externo cifrado y retención; documentar restauración en entorno aislado.
-- Alertas de health, Auth, Postgres, API y errores de sincronización.
-- Ejecutar restauración y reconciliar inventario, ubicaciones, SSCC, órdenes y auditoría.
+- [ ] Crear un respaldo lógico nuevo, cifrado y fuera del proyecto; el snapshot existente es del 23 de diciembre y está desactualizado.
+- [ ] Restaurar en entorno aislado y comparar conteos, claves y saldos.
+- [ ] Alertas de health, Auth, Postgres, API y errores de sincronización.
 
 ### P2 — Offline transaccional seguro
-- Diseñar esquema de cola local, idempotencia, conflictos y reintentos.
-- Pruebas de pérdida de red durante recepción, movimiento, picking y despacho.
+- [ ] Diseñar esquema de cola local, idempotencia, conflictos y reintentos.
+- [ ] Pruebas de pérdida de red durante recepción, movimiento, picking y despacho.
 - No activar escrituras offline sobre stock hasta superar pruebas de concurrencia y reconciliación.
 
 ### P3 — Alta disponibilidad y SAP
-- Revisar límites/plan del proveedor, redundancia de red y energía de bodega.
-- Conector SAP Business One con cola durable y conciliación.
-- Simulacros de caída y recuperación trimestrales.
+- [ ] Revisar límites/plan del proveedor, redundancia de red y energía de bodega.
+- [ ] Conector SAP Business One con cola durable y conciliación.
+- [ ] Simulacros de caída y recuperación trimestrales.
 
 ## Criterios de aceptación
 
