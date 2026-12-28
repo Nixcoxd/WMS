@@ -3,10 +3,10 @@ export const runtime='nodejs';
 export const dynamic='force-dynamic';
 
 const tables:Record<string,string>={
- inventory:'wms_inventory?select=*,wms_products(sku,description),wms_warehouses(code,name),wms_locations(code,barcode_value),wms_logistic_units(sscc,sscc_scheme)&order=created_at.desc&limit=500',
- products:'wms_products?select=*&order=created_at.desc&limit=200',
+ inventory:'wms_inventory?select=*,wms_products(sku,description),wms_warehouses(code,name),wms_locations(code,barcode_value),wms_logistic_units(sscc,sscc_scheme)&order=created_at.desc',
+ products:'wms_products?select=*&order=created_at.desc',
  warehouses:'wms_warehouses?select=*&order=code.asc',
- locations:'wms_locations?select=*,wms_warehouses(code,name)&order=code.asc&limit=2000',
+ locations:'wms_locations?select=*,wms_warehouses(code,name)&order=code.asc',
  receipts:'wms_receipts?select=*,wms_warehouses(code,name),wms_suppliers(rut,name),created_by,received_by,wms_receipt_items(id,expected_quantity,product_id,wms_products(sku,description),wms_receipt_pallets(id,sscc,expected_quantity,counted_quantity,status,location_id,wms_locations(code)))&order=created_at.desc&limit=100',
  suppliers:'wms_suppliers?select=id,rut,name,active&active=eq.true&order=name.asc&limit=500',
  movements:'wms_movements?select=movement_no,movement_type,quantity,lot,reference_type,reference_id,notes,created_at,wms_products(sku,description),from_warehouse:wms_warehouses!wms_movements_from_warehouse_id_fkey(code,name),from_location:wms_locations!wms_movements_from_location_id_fkey(code),to_warehouse:wms_warehouses!wms_movements_to_warehouse_id_fkey(code,name),to_location:wms_locations!wms_movements_to_location_id_fkey(code),performed_by,wms_inventory(wms_logistic_units(sscc))&order=created_at.desc&limit=500',
@@ -139,8 +139,28 @@ export async function GET(req:NextRequest,ctx:{params:Promise<{resource:string}>
    }
    return NextResponse.json(all,{headers:{'Cache-Control':'no-store'}});
   }
-  const r=await fetch(new URL('/rest/v1/'+path,c.url),{headers:c.headers,cache:'no-store'});
-  let data=await r.json();if(r.ok&&Array.isArray(data)){const staffFields:Record<string,string[]>={movements:['performed_by'],orders:['created_by'],dispatches:['created_by'],receipts:['created_by','received_by'],counts:['created_by','counted_by'],dispatch_guides:['created_by','dispatched_by'],audit:['actor_id'],logistic_units:['created_by']};const fields=staffFields[resource]||[];if(fields.length)data=await attachStaff(c.url,data,fields);if(resource==='audit')data=await attachAuditEntities(c.url,c.headers,data);}return NextResponse.json(data,{status:r.status});
+  let data:unknown;let responseStatus=200;
+  if(['inventory','products','locations'].includes(resource)){
+   const all:Record<string,unknown>[]=[];const pageSize=1000;
+   for(let offset=0;;offset+=pageSize){
+    const page=await fetch(new URL('/rest/v1/'+path+'&limit='+pageSize,c.url),{headers:{...c.headers,Range:`${offset}-${offset+pageSize-1}`,'Range-Unit':'items'},cache:'no-store'});
+    if(!page.ok){const detail=await page.json().catch(()=>null);return NextResponse.json({error:detail?.message||'No se pudieron consultar todos los registros del WMS.'},{status:page.status});}
+    const batch=await page.json() as Record<string,unknown>[];
+    all.push(...batch);
+    if(batch.length<pageSize)break;
+   }
+   data=all;
+  }else{
+   const response=await fetch(new URL('/rest/v1/'+path,c.url),{headers:c.headers,cache:'no-store'});
+   responseStatus=response.status;data=await response.json();
+  }
+  if(responseStatus>=200&&responseStatus<300&&Array.isArray(data)){
+   const staffFields:Record<string,string[]>={movements:['performed_by'],orders:['created_by'],dispatches:['created_by'],receipts:['created_by','received_by'],counts:['created_by','counted_by'],dispatch_guides:['created_by','dispatched_by'],audit:['actor_id'],logistic_units:['created_by']};
+   const fields=staffFields[resource]||[];
+   if(fields.length)data=await attachStaff(c.url,data as Record<string,unknown>[],fields);
+   if(resource==='audit')data=await attachAuditEntities(c.url,c.headers,data as Record<string,unknown>[]);
+  }
+  return NextResponse.json(data,{status:responseStatus,headers:{'Cache-Control':'no-store'}});
  }catch(e){return NextResponse.json({error:e instanceof Error?e.message:'Error interno'},{status:401})}
 }
 export async function POST(req:NextRequest,ctx:{params:Promise<{resource:string}>}){
