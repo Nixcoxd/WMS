@@ -32,6 +32,7 @@ export default function Scanner({onScan}:{onScan?:(code:string)=>void}={}){
  const cameraControl=useRef<CameraControl|null>(null);
  const lastRead=useRef<{value:string;at:number}>({value:'',at:0});
  const streamTrack=useRef<MediaStreamTrack|null>(null);
+ const autoStartAttempted=useRef(false);
 
  const load=useCallback(async()=>{
   setBusy(true);
@@ -81,16 +82,36 @@ export default function Scanner({onScan}:{onScan?:(code:string)=>void}={}){
   return found;
  },[locations,inventory,products]);
 
+ const playFeedback=useCallback(()=>{
+  try{
+   const AudioContextConstructor=window.AudioContext;
+   if(!AudioContextConstructor)return;
+   const context=new AudioContextConstructor();
+   if(context.state==='suspended')void context.resume();
+   const oscillator=context.createOscillator();
+   const gain=context.createGain();
+   oscillator.type='sine';
+   oscillator.frequency.setValueAtTime(880,context.currentTime);
+   gain.gain.setValueAtTime(0.0001,context.currentTime);
+   gain.gain.exponentialRampToValueAtTime(0.12,context.currentTime+0.012);
+   gain.gain.exponentialRampToValueAtTime(0.0001,context.currentTime+0.13);
+   oscillator.connect(gain);gain.connect(context.destination);
+   oscillator.start();oscillator.stop(context.currentTime+0.14);
+   oscillator.onended=()=>{void context.close();};
+  }catch{/* Audio feedback is best-effort; visual confirmation remains available. */}
+ },[]);
+
  const acceptRead=useCallback((value:string)=>{
   const normalized=value.trim();
   if(!normalized)return;
   const now=Date.now();
   if(lastRead.current.value===normalized&&now-lastRead.current.at<1400)return;
   lastRead.current={value:normalized,at:now};
+  playFeedback();
   if(typeof navigator!=='undefined'&&'vibrate' in navigator)navigator.vibrate?.(70);
   search(normalized);
   onScan?.(normalized);
- },[search,onScan]);
+ },[playFeedback,search,onScan]);
 
  const startCamera=useCallback(async(requestedCameraId?:string)=>{
   if(cameraBusy||cameraControl.current)return;
@@ -128,6 +149,12 @@ export default function Scanner({onScan}:{onScan?:(code:string)=>void}={}){
   }finally{setCameraBusy(false);}
  },[acceptRead,cameraBusy,cameraId,stopCamera]);
 
+ useEffect(()=>{
+  if(autoStartAttempted.current)return;
+  autoStartAttempted.current=true;
+  void startCamera();
+ },[startCamera]);
+
  const changeCamera=async(id:string)=>{
   stopCamera();setCameraId(id);
   window.setTimeout(()=>{void startCamera(id);},120);
@@ -157,7 +184,7 @@ export default function Scanner({onScan}:{onScan?:(code:string)=>void}={}){
 
   <div className="scanner-camera-panel">
    <div className="scanner-camera-heading"><div><span className="eyebrow">LECTURA ÓPTICA</span><h3>Escáner con cámara</h3><p>Compatible con códigos EAN-8/13, UPC, Code 128, Code 39, ITF y QR.</p></div><span className={cameraOn?'camera-status active':'camera-status'}><i/>{cameraOn?'CÁMARA ACTIVA':'CÁMARA DETENIDA'}</span></div>
-   {cameraOn||cameraBusy?<div className="scanner-video-wrap"><video ref={video} className="scanner-video" muted playsInline autoPlay/><div className="scanner-viewfinder"><span/><span/><span/><span/><i/></div>{cameraBusy&&<div className="scanner-camera-loading"><LoaderCircle size={22}/> Iniciando cámara…</div>}</div>:<div className="scanner-camera-placeholder"><Camera size={30}/><b>Activa la cámara para comenzar</b><span>En iPhone o Android, permite el acceso cuando el navegador lo solicite.</span></div>}
+   {cameraOn||cameraBusy?<div className="scanner-video-wrap"><video ref={video} className="scanner-video" muted playsInline autoPlay/><div className="scanner-viewfinder"><span/><span/><span/><span/><i/></div>{cameraBusy&&<div className="scanner-camera-loading"><LoaderCircle size={22}/> Iniciando cámara…</div>}</div>:<div className="scanner-camera-placeholder"><Camera size={30}/><b>{cameraBusy?'Preparando cámara…':'Cámara lista para iniciar'}</b><span>Al abrir este módulo se solicita acceso automáticamente. Si el permiso fue rechazado, puedes volver a intentarlo.</span></div>}
    {cameraError&&<div className="scanner-camera-error" role="alert"><AlertTriangle size={16}/>{cameraError}</div>}
    <div className="scanner-camera-actions">
     {!cameraOn?<button className="primary-button" onClick={()=>void startCamera()} disabled={cameraBusy||busy}><Camera size={16}/>{cameraBusy?'Iniciando…':'Activar cámara'}</button>:<button className="secondary-button" onClick={stopCamera}><CameraOff size={16}/> Detener cámara</button>}
