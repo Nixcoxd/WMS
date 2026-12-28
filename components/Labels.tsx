@@ -16,7 +16,7 @@ function Barcode128({value}:{value:string}){
   const svg=ref.current;
   if(!svg)return;
   try{
-   JsBarcode(svg,value,{format:'CODE128',lineColor:'#111111',background:'#ffffff',width:1.35,height:42,displayValue:false,margin:4});
+   JsBarcode(svg,value,{format:'CODE128',lineColor:'#111111',width:1.35,height:42,displayValue:false,margin:4});
    setInvalid(false);
   }catch{
    svg.replaceChildren();
