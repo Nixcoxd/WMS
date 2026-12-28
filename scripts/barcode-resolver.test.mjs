@@ -13,6 +13,7 @@ test('does not uppercase, trim, strip punctuation, or coerce numeric values', ()
   assert.equal(resolveBarcode('AB-01', { products }).kind, 'not-found');
   assert.equal(resolveBarcode(' ab-01 ', { products }).kind, 'not-found');
   assert.equal(resolveBarcode('123456', { products }).kind, 'product');
+  assert.equal(resolveBarcode('123456', { products: [{ id: 'numeric-only', sku: 123456 }] }).kind, 'not-found');
 });
 
 test('matches Code 128 / EAN payloads as exact barcode strings', () => {
@@ -25,6 +26,12 @@ test('matches exact QR and alphanumeric lot-like values only when registered', (
   const products = [{ id: 'p1', sku: 'SKU-01', barcode: 'LOT-A9/2026' }];
   assert.equal(resolveBarcode('LOT-A9/2026', { products }).kind, 'product');
   assert.equal(resolveBarcode('LOT-A9-2026', { products }).kind, 'not-found');
+});
+
+test('matches lot identifiers exactly and returns the lot category', () => {
+  const inventory = [{ id: 'i1', lot: 'LOTE-0007-A' }, { id: 'i2', lot: 'LOTE-0007-A' }];
+  assert.equal(resolveBarcode('LOTE-0007-A', { inventory }).kind, 'lot');
+  assert.equal(resolveBarcode('LOTE-7-A', { inventory }).kind, 'not-found');
 });
 
 test('matches location code including hyphens without normalizing it', () => {
