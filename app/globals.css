@@ -527,7 +527,7 @@
 }
 
 
-/* Etiquetas térmicas individuales: 75 mm de ancho × 50 mm de alto. */
+/* Etiquetas de ubicación: formato térmico independiente 75 × 50 mm. Pallets: 95 × 70 mm. */
 .labels-filter-panel{display:grid;grid-template-columns:minmax(220px,1.4fr) minmax(150px,.8fr) minmax(170px,.9fr) auto;align-items:end;gap:11px;padding:14px;background:#fff;border:1px solid var(--line);border-radius:10px}
 .labels-filter-panel>label{display:grid;gap:6px;min-width:0;color:#627477;font-size:10px;font-weight:800;letter-spacing:.04em;text-transform:uppercase}
 .labels-filter-panel input,.labels-filter-panel select{width:100%;height:40px;min-width:0;padding:0 10px;border:1px solid var(--line);border-radius:8px;background:#fff;color:#203438;font:12px 'DM Sans';text-transform:none;letter-spacing:normal}
@@ -539,9 +539,9 @@
 .location-print-label{min-height:0}
 @media(max-width:850px){.labels-filter-panel{grid-template-columns:1fr 1fr}.labels-filter-panel>label:first-child{grid-column:1/-1}.labels-clear-filters{width:100%}}
 @media(max-width:560px){.labels-filter-panel{grid-template-columns:1fr}.labels-filter-panel>label:first-child{grid-column:auto}.labels-clear-filters{width:100%}}
-@page wms-label{size:75mm 50mm;margin:0}
+@page wms-location{size:75mm 50mm;margin:0}
 @media print{
- .labels-module{page:wms-label!important}
+ .labels-module .location-print-label.is-print-target{page:wms-location!important}
  .labels-module .labels-print-area{position:static!important;width:auto!important;display:block!important}
  .labels-module .labels-print-area *{visibility:hidden!important}
  .labels-module .labels-print-area .is-print-target,
