@@ -43,14 +43,21 @@ export default function Scanner({onScan}:{onScan?:(code:string)=>void}={}){
     if(!r.ok)throw Error(d.error||'No se pudo cargar la información del WMS.');
     return d;
    }));
-   setInventory(Array.isArray(a)?a:[]);
-   setLocations(Array.isArray(b)?b:[]);
-   setProducts(Array.isArray(c)?c:[]);
-  }catch(e){setCameraError(e instanceof Error?e.message:'Error de conexión');}
-  finally{setBusy(false);}
+   const nextInventory:Row[]=Array.isArray(a)?a:[];
+   const nextLocations:Row[]=Array.isArray(b)?b:[];
+   const nextProducts:Row[]=Array.isArray(c)?c:[];
+   setInventory(nextInventory);
+   setLocations(nextLocations);
+   setProducts(nextProducts);
+   return {inventory:nextInventory,locations:nextLocations,products:nextProducts};
+  }catch(e){
+   const reason=e instanceof Error?e.message:'Error de conexión';
+   setCameraError(reason);
+   throw e;
+  }finally{setBusy(false);}
  },[]);
 
- useEffect(()=>{void load();},[load]);
+ useEffect(()=>{void load().catch(()=>undefined);},[load]);
 
  const stopCamera=useCallback(()=>{
   cameraControl.current?.stop();
@@ -67,16 +74,16 @@ export default function Scanner({onScan}:{onScan?:(code:string)=>void}={}){
 
  useEffect(()=>()=>{cameraControl.current?.stop();if(video.current?.srcObject)for(const track of (video.current.srcObject as MediaStream).getTracks())track.stop();},[]);
 
- const search=useCallback((value:string)=>{
+ const search=useCallback((value:string,data:{locations:Row[];inventory:Row[];products:Row[]})=>{
   if(value.length===0)return;
   setMessage(value);
   setCameraError('');
-  const result=resolveBarcode(value,{locations,inventory,products});
+  const result=resolveBarcode(value,data);
   const found=result.kind as ScanKind;
   setKind(found);
   setHistory(prev=>[{code:value,time:new Date().toLocaleTimeString(),kind:found},...prev.filter(item=>item.code!==value)].slice(0,12));
   return found;
- },[locations,inventory,products]);
+ },[]);
 
  const playFeedback=useCallback(()=>{
   try{
@@ -97,17 +104,26 @@ export default function Scanner({onScan}:{onScan?:(code:string)=>void}={}){
   }catch{/* Audio feedback is best-effort; visual confirmation remains available. */}
  },[]);
 
- const acceptRead=useCallback((value:string)=>{
-  const normalized=value;
+ const acceptRead=useCallback(async(value:string)=>{
+  // Remove only keyboard transport terminators, never alter the barcode payload.
+  const normalized=value.replace(/[\\r\\n]+$/,'');
   if(normalized.length===0)return;
   const now=Date.now();
   if(lastRead.current.value===normalized&&now-lastRead.current.at<1400)return;
   lastRead.current={value:normalized,at:now};
   playFeedback();
   if(typeof navigator!=='undefined'&&'vibrate' in navigator)navigator.vibrate?.(70);
-  search(normalized);
-  onScan?.(normalized);
- },[playFeedback,search,onScan]);
+  try{
+   const data=await load();
+   if(!data)throw new Error('No se pudieron actualizar los datos del inventario.');
+   search(normalized,data);
+   onScan?.(normalized);
+  }catch(e){
+   setKind('');
+   setMessage('');
+   setCameraError(e instanceof Error?e.message:'No se pudo consultar el inventario.');
+  }
+ },[load,onScan,playFeedback,search]);
 
  const startCamera=useCallback(async(requestedCameraId?:string)=>{
   if(cameraBusy||cameraControl.current)return;
@@ -176,7 +192,7 @@ export default function Scanner({onScan}:{onScan?:(code:string)=>void}={}){
   <div className="scanner-intro">
    <div className="scanner-icon"><ScanBarcode size={23}/></div>
    <div><span className="eyebrow">CAPTURA MULTIDISPOSITIVO</span><h2>Pistoleo profesional de artículos y ubicaciones</h2><p>Usa la cámara del celular o un lector USB/Bluetooth. Cada lectura consulta datos reales del inventario, pallet, artículo o ubicación.</p></div>
-   <button className="secondary-button" onClick={()=>void load()} disabled={busy}><RefreshCw size={14}/> Actualizar datos</button>
+   <button className="secondary-button" onClick={()=>void load().catch(()=>undefined)} disabled={busy}><RefreshCw size={14}/> Actualizar datos</button>
   </div>
 
   <div className="scanner-camera-panel">
@@ -192,15 +208,15 @@ export default function Scanner({onScan}:{onScan?:(code:string)=>void}={}){
 
   <div className="scanner-input-panel">
    <div className="scanner-field-heading"><label htmlFor="wms-scan-input">Código escaneado / entrada manual</label><button className="scanner-focus-button" onClick={()=>input.current?.focus()}><Focus size={14}/> Enfocar lector</button></div>
-   <div className="scanner-input-row"><input id="wms-scan-input" ref={input} value={code} onChange={e=>setCode(e.target.value)} onKeyDown={e=>{if(e.key==='Enter'||(e.key==='Tab'&&code.trim())){e.preventDefault();acceptRead(code);setCode('');}}} placeholder="Escanea SKU, EAN/UPC, SSCC o LOC-…" autoComplete="off" autoCapitalize="characters"/><button className="primary-button" onClick={()=>{acceptRead(code);setCode('');}} disabled={busy||!code.trim()}><Search size={15}/> Consultar</button></div>
-   <small>El lector USB/Bluetooth debe configurarse para enviar Enter al terminar. También puedes pegar el código manualmente. La cámara lee automáticamente sin pulsar Consultar.</small>
+   <div className="scanner-input-row"><input id="wms-scan-input" ref={input} value={code} onChange={e=>setCode(e.target.value)} onKeyDown={e=>{if(e.key==='Enter'||e.key==='Tab'){const raw=input.current?.value??code;if(raw.length>0){e.preventDefault();void acceptRead(raw);setCode('');}}}} placeholder="Escanea SKU, EAN/UPC, SSCC o LOC-…" autoComplete="off" autoCapitalize="off" spellCheck={false}/><button className="primary-button" onClick={()=>{const raw=input.current?.value??code;void acceptRead(raw);setCode('');}} disabled={busy||code.length===0}><Search size={15}/> Consultar</button></div>
+   <small>La pistola USB/Bluetooth puede terminar con Enter o Tab. Se captura el valor directamente del campo antes de limpiar la entrada, sin perder el último carácter ni quitar ceros iniciales. La cámara consulta automáticamente.</small>
   </div>
 
   <div className="scanner-quick-stats"><div><MapPin size={16}/><b>{locations.length}</b><span>Ubicaciones</span></div><div><Package size={16}/><b>{products.length}</b><span>Artículos</span></div><div><Boxes size={16}/><b>{inventory.length}</b><span>Registros de stock</span></div></div>
 
-  {busy?<div className="empty-state">Cargando datos de trazabilidad…</div>:kind==='location'&&location?<div className="scan-result"><div className="scan-result-title"><CheckCircle2 size={19}/><div><b>Ubicación identificada</b><span>{s(location.code)} · {s(one(location.wms_warehouses).name||one(location.wms_warehouses).code)} · {s(location.barcode_value)}</span></div></div><div className="scan-stock-list">{locationStock.length?locationStock.map(row=>{const p=one(row.wms_products),u=one(row.wms_logistic_units);return <article className="scan-stock-row" key={s(row.id)}><Package size={18}/><div><b>{s(p.sku)} · {s(p.description)}</b><span>Lote {s(row.lot)} · SSCC {s(u.sscc)}</span></div><strong>{s(row.total_units)} unid.</strong></article>}):<p className="scan-empty">La posición está libre de stock.</p>}</div></div>
-  :kind==='pallet'&&pallet.length>0?<div className="scan-result"><div className="scan-result-title"><CheckCircle2 size={19}/><div><b>Pallet / SSCC identificado</b><span>{message}</span></div></div><div className="scan-stock-list">{pallet.map(row=>{const p=one(row.wms_products),l=one(row.wms_locations),w=one(row.wms_warehouses);return <article className="scan-stock-row" key={s(row.id)}><Package size={18}/><div><b>{s(p.sku)} · {s(p.description)}</b><span>Lote {s(row.lot)} · {s(w.name||w.code)} / {s(l.code)}</span></div><strong>{s(row.total_units)} unid.</strong></article>})}</div></div>
-  :kind==='lot'&&lotStock.length>0?<div className="scan-result"><div className="scan-result-title"><CheckCircle2 size={19}/><div><b>Lote identificado</b><span>{message} · {lotStock.length} registro(s) de inventario</span></div></div><div className="scan-stock-list">{lotStock.map(row=>{const p=one(row.wms_products),l=one(row.wms_locations),w=one(row.wms_warehouses),u=one(row.wms_logistic_units);return <article className="scan-stock-row" key={s(row.id)}><Package size={18}/><div><b>{s(p.sku)} · {s(p.description)}</b><span>SSCC {s(u.sscc)} · {s(w.name||w.code)} / {s(l.code)}</span></div><strong>{s(row.total_units)} unid.</strong></article>})}</div></div>
+  {busy?<div className="empty-state">Cargando datos de trazabilidad…</div>:kind==='location'&&location?<div className="scan-result"><div className="scan-result-title"><CheckCircle2 size={19}/><div><b>Ubicación identificada</b><span>{s(location.code)} · {s(one(location.wms_warehouses).name||one(location.wms_warehouses).code)} · {s(location.barcode_value)}</span></div></div><div className="scan-stock-list">{locationStock.length?locationStock.map(row=>{const p=one(row.wms_products),u=one(row.wms_logistic_units);return <article className="scan-stock-row" key={s(row.id)}><Package size={18}/><div><b>{s(p.sku)} · {s(p.description)}</b><span>Lote {s(row.lot)} · SSCC {s(u.sscc)} · Reserva {s(row.reserved_units)} · Disponible {s(Number(row.total_units||0)-Number(row.reserved_units||0))} · Neto {s(row.net_kg)} kg · Bruto {s(row.gross_kg)} kg</span></div><strong>{s(row.total_units)} unid.</strong></article>}):<p className="scan-empty">La posición está libre de stock.</p>}</div></div>
+  :kind==='pallet'&&pallet.length>0?<div className="scan-result"><div className="scan-result-title"><CheckCircle2 size={19}/><div><b>Pallet / SSCC identificado</b><span>{message}</span></div></div><div className="scan-stock-list">{pallet.map(row=>{const p=one(row.wms_products),l=one(row.wms_locations),w=one(row.wms_warehouses);return <article className="scan-stock-row" key={s(row.id)}><Package size={18}/><div><b>{s(p.sku)} · {s(p.description)}</b><span>Lote {s(row.lot)} · {s(w.name||w.code)} / {s(l.code)} · Reserva {s(row.reserved_units)} · Disponible {s(Number(row.total_units||0)-Number(row.reserved_units||0))} · Neto {s(row.net_kg)} kg · Bruto {s(row.gross_kg)} kg</span></div><strong>{s(row.total_units)} unid.</strong></article>})}</div></div>
+  :kind==='lot'&&lotStock.length>0?<div className="scan-result"><div className="scan-result-title"><CheckCircle2 size={19}/><div><b>Lote identificado</b><span>{message} · {lotStock.length} registro(s) de inventario</span></div></div><div className="scan-stock-list">{lotStock.map(row=>{const p=one(row.wms_products),l=one(row.wms_locations),w=one(row.wms_warehouses),u=one(row.wms_logistic_units);return <article className="scan-stock-row" key={s(row.id)}><Package size={18}/><div><b>{s(p.sku)} · {s(p.description)}</b><span>SSCC {s(u.sscc)} · {s(w.name||w.code)} / {s(l.code)} · Reserva {s(row.reserved_units)} · Disponible {s(Number(row.total_units||0)-Number(row.reserved_units||0))} · Neto {s(row.net_kg)} kg · Bruto {s(row.gross_kg)} kg</span></div><strong>{s(row.total_units)} unid.</strong></article>})}</div></div>
   :kind==='product'&&product?<div className="scan-result"><div className="scan-result-title"><CheckCircle2 size={19}/><div><b>Artículo identificado</b><span>{s(product.sku)} · {s(product.description)} · {s(product.barcode)||'Sin código EAN registrado'}</span></div></div><div className="scan-stock-list">{productStock.length?productStock.map(row=>{const l=one(row.wms_locations),w=one(row.wms_warehouses),u=one(row.wms_logistic_units);return <article className="scan-stock-row" key={s(row.id)}><Package size={18}/><div><b>Lote {s(row.lot)}</b><span>SSCC {s(u.sscc)} · {s(w.name||w.code)} / {s(l.code)}</span></div><strong>{s(row.total_units)} unid.</strong></article>}):<p className="scan-empty">Artículo registrado sin existencias actuales.</p>}</div></div>
   :kind==='product'?<div className="scan-result"><div className="scan-result-title"><CheckCircle2 size={19}/><div><b>Artículo con stock identificado</b><span>SKU {message}</span></div></div><div className="scan-stock-list">{productStock.map(row=>{const p=one(row.wms_products),l=one(row.wms_locations),w=one(row.wms_warehouses),u=one(row.wms_logistic_units);return <article className="scan-stock-row" key={s(row.id)}><Package size={18}/><div><b>{s(p.description)}</b><span>Lote {s(row.lot)} · SSCC {s(u.sscc)} · {s(w.name||w.code)} / {s(l.code)}</span></div><strong>{s(row.total_units)} unid.</strong></article>})}</div></div>
   :kind==='ambiguous'?<div className="scan-not-found"><AlertTriangle size={20}/><b>Código ambiguo: no se seleccionó ningún registro</b><span>{message}</span><p>El mismo valor coincide con más de un tipo o con varios artículos. Revisa las etiquetas y los datos maestros antes de continuar. No se ejecutó ninguna operación.</p></div>
