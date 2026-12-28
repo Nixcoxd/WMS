@@ -32,7 +32,8 @@ test('thermal labels are filtered by code, lot and location and printed one at a
  assert.match(labels,/locationFilter/);
  assert.match(labels,/Imprimir esta etiqueta/);
  assert.match(labels,/printTarget===x\.id/);
- assert.ok(labels.includes("flushSync(()=>setPrintTarget(id));window.print();"));
+ assert.ok(labels.includes("flushSync(()=>setPrintTarget(id));"));
+ assert.ok(labels.includes("printWindow.print();"));
  assert.match(labels,/printing\.current=false;setPrintTarget\(''\)/);
  assert.doesNotMatch(labels,/onClick=\{\(\)=>window\.print\(\)\}/);
  assert.match(styles,/@page wms-pallet\{size:95mm 70mm;margin:0\}/);
@@ -86,7 +87,7 @@ test('pallets and location labels select separate named paper sizes',()=>{
 test('label data requests fail independently and expose inventory and location diagnostics',()=>{
  assert.match(labels,/fetchList\('\\/api\\/wms\\/inventory'\\)[\\s\\S]*?fetchList\\('\\/api\\/wms\\/locations'\\)/);
  assert.match(labels,/Promise\\.all\\(\\[/);
- assert.match(labels,/Registros recibidos/);
+ assert.match(labels,/registros recibidos/);
  assert.match(labels,/sin SSCC/);
  assert.match(labels,/No se generarán identificadores ficticios/);
 });
@@ -97,7 +98,7 @@ test('pallet and location labels print in isolated documents with independent ph
  assert.match(labels,/printWindow\\.print\\(\\)/);
  assert.match(labels,/No se enviará una etiqueta en blanco/);
 });
-test('locations API paginates beyond the PostgREST 1000-row cap',()=>{
+test('locations API paginates beyond the PostgREST 1000-row cap',async()=>{
  const route=await readFile(new URL('../app/api/wms/[resource]/route.ts',import.meta.url),'utf8');
  assert.match(route,/const pageSize=1000/);
  assert.match(route,/Range-Unit':'items'/);
