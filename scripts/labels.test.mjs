@@ -4,41 +4,47 @@ import {readFile} from 'node:fs/promises';
 
 const labels=await readFile(new URL('../components/Labels.tsx',import.meta.url),'utf8');
 const styles=await readFile(new URL('../app/globals.css',import.meta.url),'utf8');
+const scanner=await readFile(new URL('../components/Scanner.tsx',import.meta.url),'utf8');
 
-test('SSCC pallet label uses a real QR encoding of the registered SSCC',()=>{
- assert.ok(labels.includes('function QrCode({value}:{value:string})'));
- assert.ok(labels.includes('new QRCodeWriter().encode(value,BarcodeFormat.QR_CODE,256,256,new Map())'));
- assert.ok(labels.includes('<QrCode value={x.sscc}/>'));
- assert.ok(!labels.includes('data-qr=')&&!labels.includes('data-barcode={x.sscc}'));
+test('pallet label generates a QR locally from the existing registered SSCC',()=>{
+ assert.match(labels,/BrowserQRCodeSvgWriter/);
+ assert.match(labels,/new BrowserQRCodeSvgWriter\(\)\.write\(value,320,320\)/);
+ assert.match(labels,/<QrCodeLabel value=\{item\.sscc\}\/?>/);
+ assert.doesNotMatch(labels,/JsBarcode|Barcode128|CODE128/);
 });
 
-test('pallet label shows QR left and logistics details right without a position field',()=>{
- assert.match(labels,/className="print-label-body"/);
- assert.match(labels,/className="print-qr-panel"/);
- assert.match(labels,/className="print-label-info"/);
- assert.doesNotMatch(labels,/ALMACÉN \/ POSICIÓN/);
- assert.match(styles,/\.print-label-body\{display:grid;grid-template-columns:34mm minmax\(0,1fr\)/);
+test('the label retains product, SSCC, SKU, lot and units without changing inventory data',()=>{
+ for(const field of ['SSCC','CÓDIGO \/ SKU','LOTE','UNIDADES'])assert.ok(labels.includes(field),`missing ${field}`);
+ assert.match(labels,/sscc:escapeText\(unit\.sscc\)/);
+ assert.match(labels,/lot:escapeText\(row\.lot\)/);
+ assert.doesNotMatch(labels,/UBICACIÓN|ubicaciones|locationLabels|locationFilter|MapPin|wms\/locations/);
 });
 
-test('existing A4 print settings remain unchanged and location labels retain their barcode',()=>{
- assert.match(styles,/@page\{size:A4;margin:8mm\}/);
- assert.match(labels,/location-print-label/);
- assert.match(labels,/data-barcode=\{x\.barcode\}/);
+test('the scanner already supports QR and keeps legacy barcode formats',()=>{
+ assert.match(scanner,/BarcodeFormat\.QR_CODE/);
+ assert.match(scanner,/BarcodeFormat\.CODE_128/);
 });
 
-test('thermal labels are filtered by code, lot and location and printed one at a time',()=>{
- assert.match(labels,/codeFilter/);
- assert.match(labels,/lotFilter/);
- assert.match(labels,/locationFilter/);
- assert.match(labels,/Imprimir esta etiqueta/);
- assert.match(labels,/printTarget===x\.id/);
+test('printing is triggered once per selected label and locked until afterprint',()=>{
+ assert.match(labels,/if\(printing\.current\)return;printing\.current=true;setPrintTarget\(id\)/);
+ assert.match(labels,/window\.requestAnimationFrame\(\(\)=>window\.print\(\)\)/);
+ assert.match(labels,/printing\.current=false;setPrintTarget\(''\)/);
+ assert.match(labels,/printTarget===item\.id\?'is-print-target'/);
  assert.doesNotMatch(labels,/onClick=\{\(\)=>window\.print\(\)\}/);
- assert.match(styles,/@page wms-label\{size:75mm 50mm;margin:0\}/);
- assert.match(styles,/\.labels-module \.labels-print-area \.is-print-target/);
 });
-test('pallet label carries the SKU, lot, physical location and SSCC QR',()=>{
- assert.match(labels,/CÓDIGO \/ SKU/);
- assert.match(labels,/LOTE/);
- assert.match(labels,/UBICACIÓN/);
- assert.match(labels,/<QrCode value=\{x\.sscc\}\/>/);
+
+test('print layout is one 75 by 50 mm page with no outer frame or print margins',()=>{
+ assert.match(styles,/@page labels-pallet\{size:75mm 50mm;margin:0\}/);
+ assert.match(styles,/\.labels-module \.labels-print-area \.is-print-target/);
+ assert.match(styles,/width:75mm!important;height:50mm!important/);
+ assert.match(styles,/border:0!important;border-radius:0!important/);
+ assert.match(styles,/padding:\.6mm!important/);
+ assert.match(styles,/\.label-card-wrap:has\(\.is-print-target\)/);
+});
+
+test('the QR is prominent and the lot is the largest text element',()=>{
+ assert.match(styles,/\.print-qr-host\{width:26mm;height:26mm/);
+ assert.match(styles,/\.print-label-lot b\{font:900 18pt/);
+ assert.match(styles,/grid-template-columns:27mm minmax\(0,1fr\)/);
+ assert.doesNotMatch(labels,/copies|copiesCount|quantityCopies/);
 });

@@ -39,3 +39,38 @@ test('camera explains secure-context and HTTPS requirements before requesting ac
   assert.match(source,/window\.isSecureContext/);
   assert.match(source,/conexión HTTPS segura/);
 });
+
+
+test('scanner requests camera automatically when the module opens and gives scan feedback',()=>{
+  assert.match(source,/autoStartAttempted\.current=true/);
+  assert.match(source,/void startCamera\(\)/);
+  assert.match(source,/playFeedback\(\)/);
+  assert.match(source,/oscillator\.frequency\.setValueAtTime\(880/);
+  assert.match(source,/navigator\.vibrate\?\.\(70\)/);
+});
+
+test('scanner delegates identification to exact resolver and never normalizes scanned values',()=>{
+  assert.match(source,/resolveBarcode\(value,data\)/);
+  assert.match(source,/const normalized=value\.replace\(/);
+  assert.doesNotMatch(source,/raw\.trim\(\).*toUpperCase|\.toUpperCase\(\)===value/);
+  assert.match(source,/kind==='ambiguous'/);
+  assert.match(source,/kind==='lot'/);
+});
+
+
+test('hardware terminators read the live input DOM value rather than stale React state',()=>{
+  assert.match(source,/const raw=input\.current\?\.value\?\?code/);
+  assert.match(source,/e\.key==='Enter'\|\|e\.key==='Tab'/);
+  assert.match(source,/setCode\(''\)/);
+});
+
+test('every accepted scan refreshes authenticated WMS data before resolving',()=>{
+  assert.match(source,/const data=await load\(\)/);
+  assert.match(source,/search\(normalized,data\)/);
+  assert.match(source,/setCameraError\(e instanceof Error\?e\.message/);
+});
+
+test('scan input preserves case, punctuation and leading zeroes',()=>{
+  assert.match(source,/autoCapitalize="off"/);
+  assert.doesNotMatch(source,/code\.trim\(\).*acceptRead|acceptRead\(code\.trim\(\)\)/);
+});

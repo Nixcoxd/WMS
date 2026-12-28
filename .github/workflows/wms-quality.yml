@@ -5,6 +5,7 @@ on:
     branches:
       - rebuild/wms-enterprise-20261221
       - main
+      - feat/wms-enterprise-resilience-20261228
   pull_request:
     branches:
       - main

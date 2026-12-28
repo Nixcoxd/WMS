@@ -88,9 +88,26 @@ export async function POST(req:NextRequest){
   if(parentChildCollision)return NextResponse.json({error:'No se inició la importación: un mismo SSCC no puede ser pallet y SSCC padre.',details:['Código conflictivo: '+parentChildCollision],totalErrors:1},{status:400});
   const invalidParent=existingUnits.find(unit=>{const code=clean(unit.sscc).toUpperCase();return parentCodes.has(code)&&clean(unit.sscc_scheme).toUpperCase()!==logisticScheme(code);});
   if(invalidParent)return NextResponse.json({error:'No se inició la importación: el SSCC padre existente no es un identificador interno.',details:['SSCC padre: '+clean(invalidParent.sscc)],totalErrors:1},{status:400});
-  const productRes=await fetch(new URL('/rest/v1/wms_products?select=id,sku,description,net_kg_per_unit,gross_kg_per_unit,units_per_package,package_code,info1,info2',c.url),{headers:c.headers,cache:'no-store'});
+  const productRes=await fetch(new URL('/rest/v1/wms_products?select=id,sku,description,barcode,net_kg_per_unit,gross_kg_per_unit,units_per_package,package_code,info1,info2',c.url),{headers:c.headers,cache:'no-store'});
   if(!productRes.ok)throw new Error('No se pudo consultar el catálogo de artículos');
   const products=await productRes.json() as Row[];const productMap=new Map(products.map(p=>[clean(p.sku),p]));
+  // Barcode values are opaque text: preserve exact payloads and reject collisions before any write.
+  const barcodeBySku=new Map<string,string>();const barcodeOwners=new Map<string,string>();
+  for(let i=0;i<rows.length;i++){
+   const sku=clean(rows[i].sku);const rawBarcode=rows[i].barcode;const barcode=typeof rawBarcode==='string'?rawBarcode:'';
+   if(!barcode)continue;
+   const priorForSku=barcodeBySku.get(sku);
+   if(priorForSku!==undefined&&priorForSku!==barcode)errors.push(`Fila ${i+1}: el SKU ${sku} tiene más de un código de barras en el mismo archivo.`);
+   barcodeBySku.set(sku,barcode);
+   const priorSku=barcodeOwners.get(barcode);
+   if(priorSku!==undefined&&priorSku!==sku)errors.push(`Fila ${i+1}: el código de barras ${barcode} está asignado a más de un SKU.`);
+   barcodeOwners.set(barcode,sku);
+   const existingOwner=products.find(p=>p.barcode===barcode&&clean(p.sku)!==sku);
+   if(existingOwner)errors.push(`Fila ${i+1}: el código de barras ${barcode} ya pertenece al SKU ${clean(existingOwner.sku)}.`);
+   const current=productMap.get(sku);
+   if(current?.barcode&&current.barcode!==barcode)errors.push(`Fila ${i+1}: el SKU ${sku} ya tiene otro código de barras registrado; no se sobrescribió.`);
+  }
+  if(errors.length)return NextResponse.json({error:'No se inició la importación. Corrige los códigos de barras duplicados o conflictivos.',details:errors.slice(0,100),totalErrors:errors.length},{status:409});
   const prepared:Row[]=[];
   for(let i=0;i<rows.length;i++){const x=rows[i];let location:Row|null=null;if(Number(x.quantity)>0){location=locations.find(l=>clean(l.code).toUpperCase()===clean(x.location).toUpperCase())||null;
    if(clean(x.location)==='0-0-0'&&!location){const created=await rpc(c.url,c.headers,'wms_create_location',{w:warehouse.id,c:'0-0-0'});location={id:created,code:'0-0-0',warehouse_id:warehouse.id};locations.push(location);}
@@ -102,7 +119,7 @@ export async function POST(req:NextRequest){
   if(errors.length)return NextResponse.json({error:'No se inició la importación. Corrige las filas indicadas.',details:errors.slice(0,100),totalErrors:errors.length},{status:400});
   // Keep the source template's product-level attributes even for zero-stock catalog rows.
   const productMetadataDone=new Set<string>();
-  for(const x of prepared){const pid=String(x.product_id);if(productMetadataDone.has(pid))continue;productMetadataDone.add(pid);const current=productMap.get(clean(x.sku))||{};const p1=JSON.stringify({legacy_info1:current.info1??'',source_info1:x.info1??'',family:x.family??'',unit:x.unit??'',zone:x.zone??'',state:x.state??'',supplier:x.supplier??'',supervisor:x.supervisor??'',authorized_destination:x.authorized_destination??'',source:'ranchillo_excel'});const p2=JSON.stringify({legacy_info2:current.info2??'',source_info2:x.info2??''});const patch=await fetch(new URL('/rest/v1/wms_products?id=eq.'+encodeURIComponent(pid),c.url),{method:'PATCH',headers:{...adminHeaders,Prefer:'return=minimal'},body:JSON.stringify({info1:p1,info2:p2}),cache:'no-store'});if(!patch.ok)throw new Error('No se pudieron conservar los datos maestros del SKU '+clean(x.sku));}
+  for(const x of prepared){const pid=String(x.product_id);if(productMetadataDone.has(pid))continue;productMetadataDone.add(pid);const current=productMap.get(clean(x.sku))||{};const p1=JSON.stringify({legacy_info1:current.info1??'',source_info1:x.info1??'',family:x.family??'',unit:x.unit??'',zone:x.zone??'',state:x.state??'',supplier:x.supplier??'',supervisor:x.supervisor??'',authorized_destination:x.authorized_destination??'',source:'ranchillo_excel'});const p2=JSON.stringify({legacy_info2:current.info2??'',source_info2:x.info2??''});const patch=await fetch(new URL('/rest/v1/wms_products?id=eq.'+encodeURIComponent(pid),c.url),{method:'PATCH',headers:{...adminHeaders,Prefer:'return=minimal'},body:JSON.stringify({info1:p1,info2:p2,...(barcodeBySku.has(clean(x.sku))?{barcode:barcodeBySku.get(clean(x.sku))}:{})}),cache:'no-store'});if(!patch.ok)throw new Error('No se pudieron conservar los datos maestros del SKU '+clean(x.sku));}
   
   // New pallet SSCCs make each receipt a distinct traceable logistic unit.
   const parentMap=new Map<string,string>();const unitMap=new Map<string,string>();const lines:Row[]=[];const postImport:Row[]=[];
