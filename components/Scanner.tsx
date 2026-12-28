@@ -4,9 +4,10 @@ import {useCallback,useEffect,useMemo,useRef,useState} from 'react';
 import {ScanBarcode,Search,RefreshCw,Package,AlertTriangle,CheckCircle2,Camera,CameraOff,Flashlight,History,Focus,MapPin,Boxes,LoaderCircle} from 'lucide-react';
 import {BrowserMultiFormatReader} from '@zxing/browser';
 import {BarcodeFormat,DecodeHintType} from '@zxing/library';
+import {resolveBarcode} from '../lib/wms/barcode-resolver.mjs';
 
 type Row=Record<string,unknown>;
-type ScanKind='location'|'pallet'|'product'|'not-found'|'';
+type ScanKind='location'|'pallet'|'product'|'ambiguous'|'not-found'|'';
 type CameraControl={stop:()=>void};
 
 const s=(v:unknown)=>String(v??'');
@@ -66,17 +67,12 @@ export default function Scanner({onScan}:{onScan?:(code:string)=>void}={}){
 
  useEffect(()=>()=>{cameraControl.current?.stop();if(video.current?.srcObject)for(const track of (video.current.srcObject as MediaStream).getTracks())track.stop();},[]);
 
- const search=useCallback((raw:string)=>{
-  const value=raw.trim().replace(/[\r\n]+/g,'').toUpperCase();
-  if(!value)return;
+ const search=useCallback((value:string)=>{
+  if(value.length===0)return;
   setMessage(value);
   setCameraError('');
-  let found:ScanKind='not-found';
-  const loc=locations.find(l=>s(l.barcode_value).toUpperCase()===value||s(l.code).toUpperCase()===value);
-  if(loc)found='location';
-  else if(inventory.some(row=>s(one(row.wms_logistic_units).sscc).toUpperCase()===value))found='pallet';
-  else if(products.some(p=>s(p.barcode).toUpperCase()===value||s(p.sku).toUpperCase()===value))found='product';
-  else if(inventory.some(row=>s(one(row.wms_products).sku).toUpperCase()===value))found='product';
+  const result=resolveBarcode(value,{locations,inventory,products});
+  const found=result.kind as ScanKind;
   setKind(found);
   setHistory(prev=>[{code:value,time:new Date().toLocaleTimeString(),kind:found},...prev.filter(item=>item.code!==value)].slice(0,12));
   return found;
@@ -102,8 +98,8 @@ export default function Scanner({onScan}:{onScan?:(code:string)=>void}={}){
  },[]);
 
  const acceptRead=useCallback((value:string)=>{
-  const normalized=value.trim();
-  if(!normalized)return;
+  const normalized=value;
+  if(normalized.length===0)return;
   const now=Date.now();
   if(lastRead.current.value===normalized&&now-lastRead.current.at<1400)return;
   lastRead.current={value:normalized,at:now};
@@ -169,11 +165,11 @@ export default function Scanner({onScan}:{onScan?:(code:string)=>void}={}){
   }catch{setCameraError('La cámara seleccionada no admite control de linterna.');}
  };
 
- const location=useMemo(()=>locations.find(l=>s(l.barcode_value).toUpperCase()===message||s(l.code).toUpperCase()===message),[locations,message]);
- const pallet=useMemo(()=>inventory.filter(row=>s(one(row.wms_logistic_units).sscc).toUpperCase()===message),[inventory,message]);
- const product=useMemo(()=>products.find(p=>s(p.barcode).toUpperCase()===message||s(p.sku).toUpperCase()===message),[products,message]);
+ const location=useMemo(()=>locations.find(l=>(typeof l.barcode_value==='string'&&l.barcode_value===message)||(typeof l.code==='string'&&l.code===message)),[locations,message]);
+ const pallet=useMemo(()=>inventory.filter(row=>typeof one(row.wms_logistic_units).sscc==='string'&&one(row.wms_logistic_units).sscc===message),[inventory,message]);
+ const product=useMemo(()=>products.find(p=>(typeof p.barcode==='string'&&p.barcode===message)||(typeof p.sku==='string'&&p.sku===message)),[products,message]);
  const locationStock=useMemo(()=>location?inventory.filter(row=>s(row.location_id)===s(location.id)):[],[inventory,location]);
- const productStock=useMemo(()=>inventory.filter(row=>s(one(row.wms_products).sku).toUpperCase()===message||s(one(row.wms_products).sku)===s(product?.sku)),[inventory,message,product]);
+ const productStock=useMemo(()=>inventory.filter(row=>typeof one(row.wms_products).sku==='string'&&(one(row.wms_products).sku===message||one(row.wms_products).sku===product?.sku)),[inventory,message,product]);
 
  return <section className="scanner-module">
   <div className="scanner-intro">
@@ -205,6 +201,7 @@ export default function Scanner({onScan}:{onScan?:(code:string)=>void}={}){
   :kind==='pallet'&&pallet.length>0?<div className="scan-result"><div className="scan-result-title"><CheckCircle2 size={19}/><div><b>Pallet / SSCC identificado</b><span>{message}</span></div></div><div className="scan-stock-list">{pallet.map(row=>{const p=one(row.wms_products),l=one(row.wms_locations),w=one(row.wms_warehouses);return <article className="scan-stock-row" key={s(row.id)}><Package size={18}/><div><b>{s(p.sku)} · {s(p.description)}</b><span>Lote {s(row.lot)} · {s(w.name||w.code)} / {s(l.code)}</span></div><strong>{s(row.total_units)} unid.</strong></article>})}</div></div>
   :kind==='product'&&product?<div className="scan-result"><div className="scan-result-title"><CheckCircle2 size={19}/><div><b>Artículo identificado</b><span>{s(product.sku)} · {s(product.description)} · {s(product.barcode)||'Sin código EAN registrado'}</span></div></div><div className="scan-stock-list">{productStock.length?productStock.map(row=>{const l=one(row.wms_locations),w=one(row.wms_warehouses),u=one(row.wms_logistic_units);return <article className="scan-stock-row" key={s(row.id)}><Package size={18}/><div><b>Lote {s(row.lot)}</b><span>SSCC {s(u.sscc)} · {s(w.name||w.code)} / {s(l.code)}</span></div><strong>{s(row.total_units)} unid.</strong></article>}):<p className="scan-empty">Artículo registrado sin existencias actuales.</p>}</div></div>
   :kind==='product'?<div className="scan-result"><div className="scan-result-title"><CheckCircle2 size={19}/><div><b>Artículo con stock identificado</b><span>SKU {message}</span></div></div><div className="scan-stock-list">{productStock.map(row=>{const p=one(row.wms_products),l=one(row.wms_locations),w=one(row.wms_warehouses),u=one(row.wms_logistic_units);return <article className="scan-stock-row" key={s(row.id)}><Package size={18}/><div><b>{s(p.description)}</b><span>Lote {s(row.lot)} · SSCC {s(u.sscc)} · {s(w.name||w.code)} / {s(l.code)}</span></div><strong>{s(row.total_units)} unid.</strong></article>})}</div></div>
+  :kind==='ambiguous'?<div className="scan-not-found"><AlertTriangle size={20}/><b>Código ambiguo: no se seleccionó ningún registro</b><span>{message}</span><p>El mismo valor coincide con más de un tipo o con varios artículos. Revisa las etiquetas y los datos maestros antes de continuar. No se ejecutó ninguna operación.</p></div>
   :kind==='not-found'?<div className="scan-not-found"><AlertTriangle size={20}/><b>Código no encontrado</b><span>{message}</span><p>Verifica que el código esté registrado como SKU, código de barras, SSCC o etiqueta de ubicación.</p></div>
   :<div className="scan-ready"><ScanBarcode size={30}/><b>Listo para pistolear</b><span>Activa la cámara o escanea una etiqueta. El módulo identifica artículos, lotes, pallets y ubicaciones sin modificar el stock.</span></div>}
 
