@@ -35,7 +35,7 @@ test('thermal labels are filtered by code, lot and location and printed one at a
  assert.match(labels,/if\(printing\.current\)return;printing\.current=true;setPrintTarget\(id\)/);
  assert.match(labels,/printing\.current=false;setPrintTarget\(''\)/);
  assert.doesNotMatch(labels,/onClick=\{\(\)=>window\.print\(\)\}/);
- assert.match(styles,/@page wms-label\{size:75mm 50mm;margin:0\}/);
+ assert.match(styles,/@page wms-pallet\{size:95mm 70mm;margin:0\}/);
  assert.match(styles,/\.labels-module \.labels-print-area \.is-print-target/);
 });
 test('pallet label carries SKU, lot, units and SSCC beneath the large QR without location',()=>{
@@ -48,7 +48,7 @@ test('pallet label carries SKU, lot, units and SSCC beneath the large QR without
 
 test('pallet print area is borderless and uses the full 95 x 70 mm label',()=>{
  assert.match(styles,/\.labels-module \.product-print-label\{[\s\S]*?border:0!important;border-radius:0!important;box-shadow:none!important/);
- assert.match(styles,/@page\{size:75mm 50mm;margin:0\}/);
+ assert.match(styles,/@page wms-pallet\{size:95mm 70mm;margin:0\}/);
  assert.match(styles,/width:95mm!important;height:70mm!important/);
  assert.match(styles,/padding:\.45mm!important/);
  assert.match(styles,/\.print-label-lot b\{[\s\S]*?32pt/);
