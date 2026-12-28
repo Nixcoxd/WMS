@@ -21,7 +21,7 @@ test("backup encryption rejects wrong keys and tampered ciphertext", async () =>
   const encrypted = await encryptBackup("private payload", key);
   await assert.rejects(() => decryptBackup(encrypted, wrongKey), /clave incorrecta|alterado/);
   const parts = encrypted.split(".");
-  parts[2] = parts[2].slice(0, -1) + (parts[2].endsWith("A") ? "B" : "A");
+  parts[2] = (parts[2][0] === "A" ? "B" : "A") + parts[2].slice(1);
   await assert.rejects(() => decryptBackup(parts.join("."), key));
 });
 
