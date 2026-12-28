@@ -1,31 +1,37 @@
 'use client';
 
 import {useCallback,useEffect,useMemo,useRef,useState} from 'react';
-import JsBarcode from 'jsbarcode';
-import {Barcode,Printer,RefreshCw,Tag,AlertTriangle,Search,X} from 'lucide-react';
+import {BrowserQRCodeSvgWriter} from '@zxing/browser';
+import {QrCode,Printer,RefreshCw,Tag,AlertTriangle,Search,X} from 'lucide-react';
 
 type Row=Record<string,unknown>;
 const s=(value:unknown)=>String(value??'');
 const one=(value:unknown):Row=>Array.isArray(value)?(value[0] as Row||{}):(value as Row||{});
 const escapeText=(value:unknown)=>s(value).trim();
 
-function Barcode128({value}:{value:string}){
- const ref=useRef<SVGSVGElement|null>(null);
+function QrCodeLabel({value}:{value:string}){
+ const ref=useRef<HTMLDivElement|null>(null);
  const [invalid,setInvalid]=useState(false);
  useEffect(()=>{
-  const svg=ref.current;
-  if(!svg)return;
+  const host=ref.current;
+  if(!host)return;
+  host.replaceChildren();
   try{
-   JsBarcode(svg,value,{format:'CODE128',lineColor:'#111111',width:1.35,height:42,displayValue:false,margin:4});
+   const svg=new BrowserQRCodeSvgWriter().write(value,320,320);
+   svg.setAttribute('class','print-qr-svg');
+   svg.setAttribute('role','img');
+   svg.setAttribute('aria-label',`Código QR del SSCC ${value}`);
+   svg.setAttribute('shape-rendering','crispEdges');
+   host.appendChild(svg);
    setInvalid(false);
   }catch{
-   svg.replaceChildren();
+   host.replaceChildren();
    setInvalid(true);
   }
  },[value]);
- return <div className="print-barcode-panel">
-  <svg ref={ref} className="print-barcode-svg" role="img" aria-label={`Código de barras Code 128 ${value}`}/>
-  {invalid?<small className="barcode-error">No se pudo generar el código de barras</small>:<small className="barcode-human">{value}</small>}
+ return <div className="print-qr-panel">
+  <div ref={ref} className="print-qr-host"/>
+  {invalid?<small className="barcode-error">No se pudo generar el QR</small>:<small className="barcode-human">QR · SSCC</small>}
  </div>;
 }
 
@@ -36,6 +42,7 @@ export default function Labels(){
  const [codeFilter,setCodeFilter]=useState('');
  const [lotFilter,setLotFilter]=useState('');
  const [printTarget,setPrintTarget]=useState('');
+ const printing=useRef(false);
 
  const load=useCallback(async()=>{
   setBusy(true);setError('');
@@ -56,7 +63,7 @@ export default function Labels(){
   return()=>window.cancelAnimationFrame(frame);
  },[printTarget]);
  useEffect(()=>{
-  const afterPrint=()=>setPrintTarget('');
+  const afterPrint=()=>{printing.current=false;setPrintTarget('');};
   window.addEventListener('afterprint',afterPrint);
   return()=>window.removeEventListener('afterprint',afterPrint);
  },[]);
@@ -82,7 +89,7 @@ export default function Labels(){
  );
  const clearFilters=()=>{setCodeFilter('');setLotFilter('');};
  const hasFilters=Boolean(codeFilter||lotFilter);
- const printOne=(id:string)=>setPrintTarget(id);
+ const printOne=(id:string)=>{if(printing.current)return;printing.current=true;setPrintTarget(id);};
 
  return <section className="labels-module">
   <div className="labels-toolbar">
@@ -91,14 +98,14 @@ export default function Labels(){
     <div>
      <span className="eyebrow">IDENTIFICACIÓN Y TRAZABILIDAD</span>
      <h2>Etiquetas de pallets</h2>
-     <p>Selecciona un pallet e imprime exclusivamente su etiqueta. Formato físico: 75 × 50 mm.</p>
+     <p>QR con SSCC registrado · una etiqueta por acción · formato 75 × 50 mm.</p>
     </div>
    </div>
    <div className="labels-actions"><button className="secondary-button" onClick={()=>void load()} disabled={busy}><RefreshCw size={14}/> Actualizar</button></div>
   </div>
 
   <div className="labels-counts">
-   <span><Barcode size={16}/><b>{filteredProducts.length}</b> pallets visibles</span>
+   <span><QrCode size={16}/><b>{filteredProducts.length}</b> pallets visibles</span>
    <span><Printer size={16}/><b>75 × 50 mm</b> impresión individual</span>
   </div>
 
@@ -118,14 +125,17 @@ export default function Labels(){
     <div className="labels-grid labels-pallet-grid">
      {filteredProducts.map(item=><div className="label-card-wrap" key={item.id}>
       <article className={`wms-print-label product-print-label ${printTarget===item.id?'is-print-target':''}`}>
-       <div className="print-label-brand"><b>RANCHILLO WMS</b><span>IDENTIFICACIÓN DE PALLET</span></div>
-       <div className="print-product-name">{item.description}</div>
-       <Barcode128 value={item.sscc}/>
-       <div className="print-sscc"><small>SSCC</small><b>{item.sscc}</b></div>
-       <div className="print-label-grid">
-        <div><small>CÓDIGO / SKU</small><b>{item.sku||'—'}</b></div>
-        <div><small>LOTE</small><b>{item.lot||'—'}</b></div>
-        <div className="print-label-units"><small>UNIDADES</small><b>{item.quantity||'—'}</b></div>
+       <div className="print-label-body">
+        <QrCodeLabel value={item.sscc}/>
+        <div className="print-label-info">
+         <div className="print-product-name">{item.description}</div>
+         <div className="print-sscc"><small>SSCC</small><b>{item.sscc}</b></div>
+         <div className="print-label-grid">
+          <div><small>CÓDIGO / SKU</small><b>{item.sku||'—'}</b></div>
+          <div className="print-label-lot"><small>LOTE</small><b>{item.lot||'—'}</b></div>
+          <div className="print-label-units"><small>UNIDADES</small><b>{item.quantity||'—'}</b></div>
+         </div>
+        </div>
        </div>
       </article>
       <button type="button" className="primary-button label-print-one" onClick={()=>printOne(item.id)}><Printer size={14}/> Imprimir esta etiqueta</button>
