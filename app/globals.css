@@ -645,32 +645,22 @@
 @media(max-width:380px){.audit-metrics{grid-template-columns:1fr 1fr}.audit-detail-grid{grid-template-columns:1fr}.audit-mobile-meta{font-size:9px}.audit-operation{font-size:9px}}
 
 
-/* Etiqueta de pallet QR: sin marco y con lote de lectura prioritaria. */
-.labels-module .product-print-label{
- border:0!important;border-radius:0!important;box-shadow:none!important;
- padding:.6mm!important;background:#fff!important;
-}
+/* Etiqueta térmica XL: máxima superficie, QR con zona de silencio y lote prioritario. */
+.labels-module .product-print-label{border:0!important;border-radius:0!important;box-shadow:none!important;padding:.45mm!important;background:#fff!important;color:#000!important}
 .labels-module .product-print-label>.print-label-brand{display:none!important}
-.labels-module .product-print-label .print-label-body{
- display:grid;grid-template-columns:27mm minmax(0,1fr);align-items:center;
- gap:1mm;width:100%;height:100%;min-height:0;
-}
-.labels-module .product-print-label .print-qr-panel{
- display:flex;flex-direction:column;align-items:center;justify-content:center;
- gap:.5mm;min-width:0;
-}
-.labels-module .product-print-label .print-qr-svg{display:block;width:26mm;height:26mm;shape-rendering:crispEdges}
-.labels-module .product-print-label .print-label-info{display:flex;flex-direction:column;justify-content:center;gap:1mm;min-width:0}
-.labels-module .product-print-label .print-product-name{font:800 7pt/1.05 Arial,sans-serif;max-height:8mm;overflow:hidden;overflow-wrap:anywhere}
-.labels-module .product-print-label .print-sscc{display:flex;align-items:center;justify-content:flex-start;gap:1mm;border:0;padding:0}
-.labels-module .product-print-label .print-sscc small{font:700 5pt Arial,sans-serif}
-.labels-module .product-print-label .print-sscc b{font:800 6pt Arial,sans-serif;overflow-wrap:anywhere}
-.labels-module .product-print-label .print-label-grid{display:grid;grid-template-columns:1fr 1fr;gap:.8mm 1mm}
-.labels-module .product-print-label .print-label-grid div{display:flex;flex-direction:column;gap:0;min-width:0}
-.labels-module .product-print-label .print-label-grid small{font:700 5pt Arial,sans-serif}
-.labels-module .product-print-label .print-label-grid b{font:800 7pt/1.05 Arial,sans-serif;overflow-wrap:anywhere}
-.labels-module .product-print-label .print-label-lot{grid-column:1/-1}
-.labels-module .product-print-label .print-label-lot b{font:900 18pt/.98 Arial,sans-serif;letter-spacing:-.35px}
+.labels-module .product-print-label .print-label-body{display:grid;grid-template-columns:35mm minmax(0,1fr);align-items:center;gap:1mm;width:100%;height:100%;min-height:0}
+.labels-module .product-print-label .print-qr-panel{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1.1mm;min-width:0;width:100%;height:100%}
+.labels-module .product-print-label .print-qr-svg{display:block;width:32mm;height:32mm;max-width:100%;shape-rendering:crispEdges}
+.labels-module .product-print-label .print-sscc{display:flex;align-items:center;justify-content:center;width:100%;min-width:0;border:0;padding:0;text-align:center}
+.labels-module .product-print-label .print-sscc b{display:block;font:800 5.4pt/1 Arial,sans-serif;letter-spacing:.05px;white-space:nowrap;font-variant-numeric:tabular-nums}
+.labels-module .product-print-label .print-label-info{display:flex;flex-direction:column;justify-content:center;gap:2mm;min-width:0;width:100%;height:100%;overflow:hidden}
+.labels-module .product-print-label .print-product-name{font:800 8.5pt/1.08 Arial,sans-serif;max-height:10mm;overflow:hidden;overflow-wrap:anywhere;color:#111}
+.labels-module .product-print-label .print-label-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:2mm 2mm;align-items:end;min-width:0}
+.labels-module .product-print-label .print-label-grid div{display:flex;flex-direction:column;gap:.5mm;min-width:0}
+.labels-module .product-print-label .print-label-grid small{font:800 6.3pt/1 Arial,sans-serif;letter-spacing:.2px;color:#222}
+.labels-module .product-print-label .print-label-grid b{font:800 10pt/1.05 Arial,sans-serif;overflow-wrap:anywhere;word-break:break-word;color:#000}
+.labels-module .product-print-label .print-label-lot{grid-column:1/-1;gap:1mm!important}
+.labels-module .product-print-label .print-label-lot b{display:block;font:900 23pt/.95 Arial,sans-serif;letter-spacing:-.5px;overflow-wrap:anywhere;word-break:break-word;line-height:.95}
 @media print{
  @page wms-label{size:75mm 50mm;margin:0}
  @page{size:75mm 50mm;margin:0}
@@ -680,26 +670,17 @@
  .labels-module .labels-print-area *{visibility:hidden!important}
  .labels-module .labels-print-area .is-print-target,.labels-module .labels-print-area .is-print-target *{visibility:visible!important}
  .labels-module .labels-print-area .product-print-label{display:none!important}
- .labels-module .labels-print-area .product-print-label.is-print-target{
-  position:fixed!important;inset:0 auto auto 0!important;display:flex!important;
-  width:75mm!important;height:50mm!important;min-width:75mm!important;max-width:75mm!important;
-  min-height:50mm!important;max-height:50mm!important;margin:0!important;padding:.6mm!important;
-  gap:0!important;overflow:hidden!important;border:0!important;border-radius:0!important;
-  box-shadow:none!important;background:#fff!important;color:#111!important;
-  break-after:avoid!important;page-break-after:avoid!important;break-inside:avoid!important;page-break-inside:avoid!important
- }
+ .labels-module .labels-print-area .product-print-label.is-print-target{position:fixed!important;inset:0 auto auto 0!important;display:flex!important;flex-direction:column!important;width:75mm!important;height:50mm!important;min-width:75mm!important;max-width:75mm!important;min-height:50mm!important;max-height:50mm!important;margin:0!important;padding:.45mm!important;gap:0!important;overflow:hidden!important;border:0!important;border-radius:0!important;box-shadow:none!important;background:#fff!important;color:#000!important;break-after:avoid!important;page-break-after:avoid!important;break-inside:avoid!important;page-break-inside:avoid!important}
  .labels-module .labels-section-title,.labels-module .label-print-one{display:none!important}
- .labels-module .product-print-label .print-label-body{grid-template-columns:27mm minmax(0,1fr)!important;gap:1mm!important;width:100%!important;height:100%!important}
- .labels-module .product-print-label .print-qr-svg{width:26mm!important;height:26mm!important}
- .labels-module .product-print-label .print-qr-panel small{font:700 5pt Arial,sans-serif}
- .labels-module .product-print-label .print-label-info{gap:1mm!important}
- .labels-module .product-print-label .print-product-name{font:800 7pt/1.05 Arial,sans-serif!important;max-height:8mm!important}
- .labels-module .product-print-label .print-sscc{gap:1mm!important;padding:0!important}
- .labels-module .product-print-label .print-sscc small{font:700 5pt Arial,sans-serif!important}
- .labels-module .product-print-label .print-sscc b{font:800 6pt Arial,sans-serif!important}
- .labels-module .product-print-label .print-label-grid{grid-template-columns:1fr 1fr!important;gap:.8mm 1mm!important}
- .labels-module .product-print-label .print-label-grid small{font:700 5pt Arial,sans-serif!important}
- .labels-module .product-print-label .print-label-grid b{font:800 7pt/1.05 Arial,sans-serif!important}
+ .labels-module .product-print-label .print-label-body{grid-template-columns:35mm minmax(0,1fr)!important;gap:1mm!important;width:100%!important;height:100%!important;min-height:0!important}
+ .labels-module .product-print-label .print-qr-svg{width:32mm!important;height:32mm!important;max-width:100%!important}
+ .labels-module .product-print-label .print-sscc{justify-content:center!important;width:100%!important}
+ .labels-module .product-print-label .print-sscc b{font:800 5.4pt/1 Arial,sans-serif!important;white-space:nowrap!important}
+ .labels-module .product-print-label .print-label-info{gap:2mm!important}
+ .labels-module .product-print-label .print-product-name{font:800 8.5pt/1.08 Arial,sans-serif!important;max-height:10mm!important}
+ .labels-module .product-print-label .print-label-grid{grid-template-columns:minmax(0,1fr) minmax(0,1fr)!important;gap:2mm!important}
+ .labels-module .product-print-label .print-label-grid small{font:800 6.3pt/1 Arial,sans-serif!important}
+ .labels-module .product-print-label .print-label-grid b{font:800 10pt/1.05 Arial,sans-serif!important}
  .labels-module .product-print-label .print-label-lot{grid-column:1/-1!important}
- .labels-module .product-print-label .print-label-lot b{font:900 18pt/.98 Arial,sans-serif!important;letter-spacing:-.35px!important}
+ .labels-module .product-print-label .print-label-lot b{font-weight:900!important;line-height:.95!important;letter-spacing:-.5px!important}
 }

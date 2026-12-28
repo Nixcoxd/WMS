@@ -17,7 +17,7 @@ test('pallet label shows QR left and logistics details right with a large lot',(
  assert.match(labels,/className="print-qr-panel"/);
  assert.match(labels,/className="print-label-info"/);
  assert.doesNotMatch(labels,/ALMACÉN \/ POSICIÓN/);
- assert.match(styles,/\.product-print-label \.print-label-body\{[\s\S]*?grid-template-columns:27mm minmax\(0,1fr\)/);
+ assert.match(styles,/\.product-print-label \.print-label-body\{[\s\S]*?grid-template-columns:35mm minmax\(0,1fr\)/);
 });
 
 test('existing A4 print settings remain unchanged and location labels retain their barcode',()=>{
@@ -38,10 +38,10 @@ test('thermal labels are filtered by code, lot and location and printed one at a
  assert.match(styles,/@page wms-label\{size:75mm 50mm;margin:0\}/);
  assert.match(styles,/\.labels-module \.labels-print-area \.is-print-target/);
 });
-test('pallet label carries the SKU, lot, physical location and SSCC QR',()=>{
- assert.match(labels,/CÓDIGO \/ SKU/);
+test('pallet label carries SKU, lot, units and SSCC beneath the large QR without location',()=>{
+ assert.match(labels,/<small>SKU<\/small>/);
  assert.match(labels,/LOTE/);
- assert.match(labels,/UBICACIÓN/);
+ assert.doesNotMatch(labels,/className="print-label-body"[\s\S]*?className="label-print-one"[\s\S]*?UBICACIÓN/);
  assert.match(labels,/<QrCode value=\{x\.sscc\}\/>/);
  assert.match(labels,/className=\"print-label-lot\"/);
 });
@@ -50,6 +50,9 @@ test('pallet print area is borderless and uses the full 75 x 50 mm label',()=>{
  assert.match(styles,/\.product-print-label\{\s*border:0!important;border-radius:0!important;box-shadow:none!important/);
  assert.match(styles,/@page\{size:75mm 50mm;margin:0\}/);
  assert.match(styles,/width:75mm!important;height:50mm!important/);
- assert.match(styles,/padding:\.6mm!important/);
- assert.match(styles,/\.print-label-lot b\{font:900 18pt/);
+ assert.match(styles,/padding:\.45mm!important/);
+ assert.match(styles,/\.print-label-lot b\{[\s\S]*?23pt/);
+ assert.match(styles,/\.print-qr-svg\{[\s\S]*?width:32mm;height:32mm/);
+ assert.ok(labels.includes('className="print-sscc"><b>{x.sscc}</b>'));
+ assert.ok(labels.includes('fontSize:x.lot.length>22'));
 });

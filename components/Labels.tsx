@@ -12,7 +12,7 @@ function QrCode({value}:{value:string}){
  const matrix=useMemo(()=>new QRCodeWriter().encode(value,BarcodeFormat.QR_CODE,256,256,new Map()),[value]);
  const width=matrix.getWidth(),height=matrix.getHeight();
  const path=useMemo(()=>{let d='';for(let y=0;y<height;y++){for(let x=0;x<width;x++){if(matrix.get(x,y))d+=`M${x} ${y}h1v1h-1z`;}}return d;},[matrix,width,height]);
- return <svg className="print-qr-svg" viewBox={`0 0 ${width} ${height}`} role="img" aria-label={`Código QR ${value}`} shapeRendering="crispEdges"><rect width={width} height={height} fill="#fff"/><path d={path} fill="#000"/></svg>;
+ return <svg className="print-qr-svg" viewBox={`-4 -4 ${width+8} ${height+8}`} role="img" aria-label={`Código QR ${value}`} shapeRendering="crispEdges"><rect x="-4" y="-4" width={width+8} height={height+8} fill="#fff"/><path d={path} fill="#000"/></svg>;
 }
 export default function Labels(){
  const [inventory,setInventory]=useState<Row[]>([]),[locations,setLocations]=useState<Row[]>([]),[busy,setBusy]=useState(true),[error,setError]=useState('');
@@ -44,9 +44,9 @@ export default function Labels(){
   {error&&<div className="auth-error">{error}</div>}
   {busy?<div className="empty-state">Cargando unidades logísticas y posiciones…</div>:<div className="labels-print-area">
    {filteredProducts.length>0&&<><h3 className="labels-section-title">Pallets / unidades logísticas</h3><div className="labels-grid">{filteredProducts.map(x=><article className={`wms-print-label product-print-label ${printTarget===x.id?'is-print-target':''}`} key={x.id}>
-    <div className="print-label-body"><div className="print-qr-panel"><QrCode value={x.sscc}/><small>QR · SSCC</small></div><div className="print-label-info">
-     <div className="print-product-name">{x.description}</div><div className="print-sscc"><small>SSCC</small><b>{x.sscc}</b></div>
-     <div className="print-label-grid"><div><small>CÓDIGO / SKU</small><b>{x.sku||'—'}</b></div><div className="print-label-lot"><small>LOTE</small><b>{x.lot||'—'}</b></div><div><small>UBICACIÓN</small><b>{x.location||'—'}</b></div><div><small>UNIDADES</small><b>{x.quantity||'—'}</b></div></div>
+    <div className="print-label-body"><div className="print-qr-panel"><QrCode value={x.sscc}/><div className="print-sscc"><b>{x.sscc}</b></div></div><div className="print-label-info">
+     <div className="print-product-name">{x.description}</div>
+     <div className="print-label-grid"><div className="print-label-lot"><small>LOTE</small><b style={{fontSize:x.lot.length>22?'12pt':x.lot.length>16?'16pt':x.lot.length>11?'19pt':'23pt'}}>{x.lot||'—'}</b></div><div><small>SKU</small><b>{x.sku||'—'}</b></div><div><small>UNIDADES</small><b>{x.quantity||'—'}</b></div></div>
     </div></div>
     <button type="button" className="primary-button label-print-one" onClick={()=>printOne(x.id)}><Printer size={14}/> Imprimir esta etiqueta</button>
    </article>)}</div></>}
