@@ -687,3 +687,14 @@
  .labels-module .product-print-label .print-label-lot{grid-column:1/-1!important}
  .labels-module .product-print-label .print-label-lot b{font-weight:900!important;line-height:.96!important;letter-spacing:-.6px!important}
 }
+
+
+/* Diagnóstico visible del módulo de etiquetas: estados independientes de API, SSCC y print. */
+.labels-diagnostics{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:9px;padding:12px;background:#f8fbfa;border:1px solid var(--line);border-radius:10px}
+.labels-diagnostics>div{display:grid;gap:4px;min-width:0}
+.labels-diagnostics span{font-size:9px;color:#71838a;font-weight:800;letter-spacing:.04em;text-transform:uppercase}
+.labels-diagnostics b{font-size:11px;color:#203438;overflow-wrap:anywhere}
+.labels-diagnostics b.is-error{color:#a43e2f}
+.labels-diagnostics small{font-size:9px;color:#829294;line-height:1.4;overflow-wrap:anywhere}
+.labels-qr-error{display:grid;place-items:center;width:40mm;height:40mm;padding:5mm;border:1px dashed #a43e2f;color:#a43e2f;font-size:9px;text-align:center}
+@media(max-width:850px){.labels-diagnostics{grid-template-columns:repeat(2,minmax(0,1fr))}}

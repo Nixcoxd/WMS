@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
+import {BarcodeFormat,QRCodeWriter} from '@zxing/library';
 
 const labels=await readFile(new URL('../components/Labels.tsx',import.meta.url),'utf8');
 const styles=await readFile(new URL('../app/globals.css',import.meta.url),'utf8');
@@ -32,7 +33,8 @@ test('thermal labels are filtered by code, lot and location and printed one at a
  assert.match(labels,/locationFilter/);
  assert.match(labels,/Imprimir esta etiqueta/);
  assert.match(labels,/printTarget===x\.id/);
- assert.ok(labels.includes("flushSync(()=>setPrintTarget(id));window.print();"));
+ assert.ok(labels.includes("flushSync(()=>setPrintTarget(id));"));
+ assert.ok(labels.includes("printWindow.print();"));
  assert.match(labels,/printing\.current=false;setPrintTarget\(''\)/);
  assert.doesNotMatch(labels,/onClick=\{\(\)=>window\.print\(\)\}/);
  assert.match(styles,/@page wms-pallet\{size:95mm 70mm;margin:0\}/);
@@ -68,11 +70,13 @@ test('pallet label uses a dedicated physical 95 x 70 mm page without changing lo
  assert.doesNotMatch(styles,/@page\{size:95mm 70mm/);
 });
 
-test('print dialog is invoked synchronously from the user click after React commits the target',()=>{
+test('print dialog is invoked synchronously from the user click using an isolated iframe document',()=>{
  assert.ok(labels.includes("import {flushSync} from 'react-dom';"));
- assert.ok(labels.includes("flushSync(()=>setPrintTarget(id));window.print();"));
- assert.doesNotMatch(labels,/document\.fonts\?\.ready/);
- assert.doesNotMatch(labels,/requestAnimationFrame/);
+ assert.ok(labels.includes("flushSync(()=>setPrintTarget(id));"));
+ assert.ok(labels.includes("doc.close();"));
+ assert.ok(labels.includes("printWindow.print();"));
+ assert.ok(!labels.includes('document.fonts?.ready'));
+ assert.ok(!labels.includes('requestAnimationFrame'));
 });
 test('pallets and location labels select separate named paper sizes',()=>{
  assert.doesNotMatch(styles,/@page wms-label\{size:75mm 50mm/);
@@ -80,4 +84,36 @@ test('pallets and location labels select separate named paper sizes',()=>{
  assert.match(styles,/@page wms-pallet\{size:95mm 70mm;margin:0\}/);
  assert.match(styles,/@page wms-location\{size:75mm 50mm;margin:0\}/);
  assert.match(styles,/\.location-print-label\.is-print-target\{page:wms-location!important\}/);
+});
+
+
+test('label data requests fail independently and expose inventory and location diagnostics',()=>{
+ assert.ok(labels.includes("fetchList('/api/wms/inventory')"));
+ assert.ok(labels.includes("fetchList('/api/wms/locations')"));
+ assert.ok(labels.includes("Promise.all(["));
+ assert.ok(labels.includes("registros recibidos"));
+ assert.ok(labels.includes("sin SSCC"));
+ assert.ok(labels.includes("No se generarán identificadores ficticios"));
+});
+test('pallet and location labels print in isolated documents with independent physical page sizes',()=>{
+ assert.ok(labels.includes("@page{size:95mm 70mm;margin:0}"));
+ assert.ok(labels.includes("@page{size:75mm 50mm;margin:0}"));
+ assert.ok(labels.includes("doc.write("));
+ assert.ok(labels.includes("printWindow.print();"));
+ assert.ok(labels.includes("No se enviará una etiqueta en blanco"));
+});
+test('locations API paginates beyond the PostgREST 1000-row cap',async()=>{
+ const route=await readFile(new URL('../app/api/wms/[resource]/route.ts',import.meta.url),'utf8');
+ assert.ok(route.includes("const pageSize=1000"));
+ assert.ok(route.includes("'Range-Unit':'items'"));
+ assert.ok(route.includes("offset+=pageSize"));
+});
+
+test('ZXing generates QR matrices for the current stored internal SSCC length range',()=>{
+ const writer=new QRCodeWriter();
+ for(const sscc of ['ABC123','WMS-0000000000000001']){
+  const matrix=writer.encode(sscc,BarcodeFormat.QR_CODE,256,256,new Map());
+  assert.ok(matrix.getWidth()>0);
+  assert.ok(matrix.getHeight()>0);
+ }
 });
