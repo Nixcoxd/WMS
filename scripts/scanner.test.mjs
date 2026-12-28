@@ -56,3 +56,21 @@ test('scanner delegates identification to exact resolver and never normalizes sc
   assert.match(source,/kind==='ambiguous'/);
   assert.match(source,/kind==='lot'/);
 });
+
+
+test('hardware terminators read the live input DOM value rather than stale React state',()=>{
+  assert.match(source,/const raw=input\.current\?\.value\?\?code/);
+  assert.match(source,/e\.key==='Enter'\|\|e\.key==='Tab'/);
+  assert.match(source,/setCode\(''\)/);
+});
+
+test('every accepted scan refreshes authenticated WMS data before resolving',()=>{
+  assert.match(source,/const data=await load\(\)/);
+  assert.match(source,/search\(normalized,data\)/);
+  assert.match(source,/setCameraError\(e instanceof Error\?e\.message/);
+});
+
+test('scan input preserves case, punctuation and leading zeroes',()=>{
+  assert.match(source,/autoCapitalize="off"/);
+  assert.doesNotMatch(source,/code\.trim\(\).*acceptRead|acceptRead\(code\.trim\(\)\)/);
+});
