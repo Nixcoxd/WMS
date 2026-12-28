@@ -1,3 +1,4 @@
+import {fetchAllPostgrestRows,PostgrestPaginationError} from '@/lib/wms/postgrest-pagination.mjs';
 import { NextRequest, NextResponse } from 'next/server';
 export const runtime='nodejs';
 export const dynamic='force-dynamic';
@@ -128,28 +129,12 @@ export async function GET(req:NextRequest,ctx:{params:Promise<{resource:string}>
   if(!isMainAdmin(c)&&required.length&&!required.some(k=>c.profile.permissions?.[k]===true))return NextResponse.json({error:'No tienes permiso para consultar este módulo.'},{status:403});
   if(resource==='inventory-export'){
    const exportPath='wms_inventory?select=product_id,warehouse_id,location_id,logistic_unit_id,lot,total_units,reserved_units,net_kg,gross_kg,received_on,manufactured_on,expires_on,info1,info2,package_count,package_code,wms_products(sku,description,net_kg_per_unit,gross_kg_per_unit,units_per_package,package_code,info1,info2),wms_warehouses(code,name),wms_locations(code),wms_logistic_units(sscc)&order=id.asc';
-   const all:Record<string,unknown>[]=[];const pageSize=1000;let offset=0;
-   while(true){
-    const page=await fetch(new URL('/rest/v1/'+exportPath,c.url),{headers:{...c.headers,Range:`${offset}-${offset+pageSize-1}`,'Range-Unit':'items'},cache:'no-store'});
-    if(!page.ok){const detail=await page.json().catch(()=>null);return NextResponse.json({error:detail?.message||'No se pudo leer el inventario para exportar.'},{status:page.status});}
-    const batch=await page.json() as Record<string,unknown>[];
-    all.push(...batch);
-    if(batch.length<pageSize)break;
-    offset+=pageSize;
-   }
+   const all=await fetchAllPostgrestRows(new URL('/rest/v1/'+exportPath,c.url),c.headers,1000);
    return NextResponse.json(all,{headers:{'Cache-Control':'no-store'}});
   }
   let data:unknown;let responseStatus=200;
   if(['inventory','products','locations'].includes(resource)){
-   const all:Record<string,unknown>[]=[];const pageSize=1000;
-   for(let offset=0;;offset+=pageSize){
-    const page=await fetch(new URL('/rest/v1/'+path+'&limit='+pageSize,c.url),{headers:{...c.headers,Range:`${offset}-${offset+pageSize-1}`,'Range-Unit':'items'},cache:'no-store'});
-    if(!page.ok){const detail=await page.json().catch(()=>null);return NextResponse.json({error:detail?.message||'No se pudieron consultar todos los registros del WMS.'},{status:page.status});}
-    const batch=await page.json() as Record<string,unknown>[];
-    all.push(...batch);
-    if(batch.length<pageSize)break;
-   }
-   data=all;
+   data=await fetchAllPostgrestRows(new URL('/rest/v1/'+path,c.url),c.headers,1000);
   }else{
    const response=await fetch(new URL('/rest/v1/'+path,c.url),{headers:c.headers,cache:'no-store'});
    responseStatus=response.status;data=await response.json();
@@ -161,7 +146,11 @@ export async function GET(req:NextRequest,ctx:{params:Promise<{resource:string}>
    if(resource==='audit')data=await attachAuditEntities(c.url,c.headers,data as Record<string,unknown>[]);
   }
   return NextResponse.json(data,{status:responseStatus,headers:{'Cache-Control':'no-store'}});
- }catch(e){return NextResponse.json({error:e instanceof Error?e.message:'Error interno'},{status:401})}
+ }catch(e){
+  const message=e instanceof Error?e.message:'Error interno';
+  const status=e instanceof PostgrestPaginationError?e.status:message==='Sesión no válida'?401:message==='Cuenta WMS inactiva'?403:500;
+  return NextResponse.json({error:message,...(e instanceof PostgrestPaginationError&&e.code?{code:e.code}:{})},{status});
+ }
 }
 export async function POST(req:NextRequest,ctx:{params:Promise<{resource:string}>}){
  try{
