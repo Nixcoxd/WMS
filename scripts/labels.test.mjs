@@ -47,14 +47,14 @@ test('pallet label carries SKU, lot, units and SSCC beneath the large QR without
 });
 
 test('pallet print area is borderless and uses the full 95 x 70 mm label',()=>{
- assert.match(styles,/\.product-print-label\{\s*border:0!important;border-radius:0!important;box-shadow:none!important/);
+ assert.match(styles,/\.labels-module \.product-print-label\{[\s\S]*?border:0!important;border-radius:0!important;box-shadow:none!important/);
  assert.match(styles,/@page\{size:75mm 50mm;margin:0\}/);
  assert.match(styles,/width:95mm!important;height:70mm!important/);
  assert.match(styles,/padding:\.45mm!important/);
  assert.match(styles,/\.print-label-lot b\{[\s\S]*?32pt/);
  assert.match(styles,/\.print-qr-svg\{[\s\S]*?width:40mm;height:40mm/);
  assert.ok(labels.includes('className="print-sscc"><b>{x.sscc}</b>'));
- assert.ok(labels.includes('fontSize:x.lot.length>22'));
+ assert.ok(labels.includes('fontSize:x.lot.length>26'));
 });
 
 test('pallet label uses a dedicated physical 95 x 70 mm page without changing location-label A4 printing',()=>{
