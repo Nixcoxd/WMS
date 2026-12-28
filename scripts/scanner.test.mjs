@@ -39,3 +39,12 @@ test('camera explains secure-context and HTTPS requirements before requesting ac
   assert.match(source,/window\.isSecureContext/);
   assert.match(source,/conexión HTTPS segura/);
 });
+
+
+test('scanner requests camera automatically when the module opens and gives scan feedback',()=>{
+  assert.match(source,/autoStartAttempted\.current=true/);
+  assert.match(source,/void startCamera\(\)/);
+  assert.match(source,/playFeedback\(\)/);
+  assert.match(source,/oscillator\.frequency\.setValueAtTime\(880/);
+  assert.match(source,/navigator\.vibrate\?\.\(70\)/);
+});
