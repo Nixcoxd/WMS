@@ -50,7 +50,7 @@ test('scanner requests camera automatically when the module opens and gives scan
 });
 
 test('scanner delegates identification to exact resolver and never normalizes scanned values',()=>{
-  assert.match(source,/resolveBarcode\(value,\{locations,inventory,products\}\)/);
+  assert.match(source,/resolveBarcode\(value,data\)/);
   assert.match(source,/const normalized=value\.replace\(/);
   assert.doesNotMatch(source,/raw\.trim\(\).*toUpperCase|\.toUpperCase\(\)===value/);
   assert.match(source,/kind==='ambiguous'/);
