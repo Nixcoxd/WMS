@@ -70,7 +70,9 @@ test('invalid JSON and incomplete totals fail instead of returning partial data'
   await assert.rejects(fetchAllPostgrestRows('https://db.test', {}, 1000, async () =>
     new Response('{bad', { status: 200, headers: { 'content-range': '0-0/1' } })
   ), /JSON inválida/);
-  await assert.rejects(fetchAllPostgrestRows('https://db.test', {}, 2, async () =>
-    response([{ id: 1 }], '0-0/3', 200)
-  ), /terminó antes/);
+  let calls = 0;
+  await assert.rejects(fetchAllPostgrestRows('https://db.test', {}, 2, async () => {
+    calls++;
+    return calls === 1 ? response([{ id: 1 }], '0-0/3', 200) : response([], '1-0/3', 200);
+  }), /terminó antes/);
 });
